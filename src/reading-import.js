@@ -92,9 +92,11 @@ const readingImport = (() => {
                 result.other += 1;
                 continue;
             }
-            const legacySlug = known === sites.asurascans && asuraSlugs
-                ? manga.url.match(/^\/series\/([\w-]+)\/?$/)?.[1] : null;
-            const seriesMemo = manga.memo?.slug ? manga.memo : { slug: asuraSlugs?.get(legacySlug) };
+            let legacySlug;
+            if (known === sites.asurascans && typeof manga.url === 'string') {
+                try { legacySlug = new URL(manga.url, origin).pathname.match(/^\/series\/([\w-]+)\/?$/)?.[1]; } catch { /* unmatched route */ }
+            }
+            const seriesMemo = /^[\w-]+$/.test(manga.memo?.slug || '') ? manga.memo : { slug: asuraSlugs?.get(legacySlug) };
             const seriesUrl = site === sites.mangaread && manga.source === mangaReadSource &&
                 /^\d+$/.test(manga.url) && typeof manga.memo?.path === 'string' && /^\/manga\//.test(manga.memo.path)
                 ? manga.memo.path : manga.url;
@@ -122,12 +124,15 @@ const readingImport = (() => {
                 : new Set();
             for (const chapter of chapters) {
                 const visit = history.get(chapter.url);
-                if (!chapter.read && !chapter.bookmark && !chapter.page && !visit?.lastRead) continue;
-                const legacyPrefix = manga.url.replace(/\/$/, '') + '/chapter/';
-                const memo = chapter.memo?.mangaSlug ? chapter.memo : (site === sites.asurascans && chapter.url?.startsWith(legacyPrefix)
+                if (!chapter.read && !chapter.bookmark && !chapter.page && !(chapter.pct > 0) && !visit?.lastRead) continue;
+                let legacyChapter = false;
+                if (legacySlug && typeof chapter.url === 'string') {
+                    try { legacyChapter = new URL(chapter.url, origin).pathname.startsWith('/series/' + legacySlug + '/chapter/'); } catch { /* unmatched route */ }
+                }
+                const memo = chapter.memo?.mangaSlug ? chapter.memo : (legacyChapter
                     ? { mangaSlug: seriesMemo.slug } : undefined);
                 const chapterUrl = site === sites.mangaread && manga.source === mangaReadSource &&
-                    /^[\w.-]+\/?$/.test(chapter.url) && !/^\.\.?\/?$/.test(chapter.url)
+                    /^[\w.-]+\/?(?:\?[^#]*)?$/.test(chapter.url) && !/^\.\.?(?:\/|\?|$)/.test(chapter.url)
                     ? series.canonical + '/' + chapter.url : chapter.url;
                 const link = route(chapterUrl, site, origin, true, 'chapter', memo,
                     legacyLinks.size === 1 ? series.key : undefined);
@@ -174,6 +179,10 @@ const readingImport = (() => {
                 entries.set(entry.key, entry);
                 continue;
             }
+            const ids = new Set([...old.chapters, ...entry.chapters]
+                .filter(chapter => chapter.url.startsWith('/chaptered.php?'))
+                .map(chapter => new URLSearchParams(chapter.url.split('?')[1]).get('manga')));
+            if (ids.size > 1) throw new Error('Conflicting Manga Demon series IDs for ' + entry.key);
             const chapters = new Map(old.chapters.map(chapter => [chapter.url, chapter]));
             for (const chapter of entry.chapters) chapters.set(chapter.url, mergeChapter(chapters.get(chapter.url), chapter));
             entries.set(entry.key, {

@@ -91,7 +91,10 @@ function mountReadingImport(siteName) {
     }
     function load() {
         const entries = JSON.parse(localStorage.getItem(key) ?? '[]');
-        if (!Array.isArray(entries)) throw new Error('Stored reading data is invalid.');
+        if (!Array.isArray(entries) || entries.some(item => !item || typeof item.key !== 'string' ||
+            typeof item.title !== 'string' || typeof item.url !== 'string' || !Array.isArray(item.categories) ||
+            !item.categories.every(name => typeof name === 'string') || !Array.isArray(item.chapters) ||
+            !item.chapters.every(chapter => chapter && typeof chapter.url === 'string'))) throw new Error('Stored reading data is invalid.');
         return entries;
     }
     function link(parent, path, label) {
@@ -206,7 +209,20 @@ function mountReadingImport(siteName) {
     }
     function showSaved() {
         view('backup');
-        download.disabled = !load().length && !nativeReadingImport.collect(siteName, location.origin, name => localStorage.getItem(name)).length;
+        try {
+            const entries = load();
+            const native = nativeReadingImport.collect(siteName, location.origin, name => localStorage.getItem(name));
+            download.disabled = !entries.length && !native.length;
+            if (siteName === 'comix' && entries.length) {
+                catalog.hidden = false;
+                catalog.open = false;
+                summary.textContent = 'Saved reading data (' + entries.length + ')';
+                render(results, entries);
+            }
+        } catch {
+            download.disabled = true;
+            status.textContent = 'Could not read the saved reading data.';
+        }
         choose.focus();
     }
     function drawBooks() {
@@ -223,14 +239,14 @@ function mountReadingImport(siteName) {
         ++selection;
         if (standalone) {
             view('library');
-            drawBooks();
-            status.textContent = message;
+            try { drawBooks(); status.textContent = message; }
+            catch { books.replaceChildren(); status.textContent = 'Could not read the saved library. Check the stored data and reopen Library to retry.'; }
             backups.focus();
         } else if (panel) {
             const current = panel;
             current.replaceChildren(contents);
             if (message) current.dispatchEvent(new CustomEvent('reading-library-updated', { detail: message }));
-            current.querySelector('[data-md-reading-backups]')?.focus();
+            document.querySelector('#md-lib-modal [data-md-reading-backups]')?.focus();
             panel = null;
             active = false;
         }
@@ -238,6 +254,7 @@ function mountReadingImport(siteName) {
     function openShelf() {
         active = true;
         if (dialog instanceof HTMLDialogElement && !dialog.open) dialog.showModal();
+        if (dialog.open) host.dataset.mdShelfOpen = '';
         showLibrary();
     }
     filter.addEventListener('change', drawBooks);
@@ -280,6 +297,7 @@ function mountReadingImport(siteName) {
     });
     dialog.addEventListener('close', () => {
         if (dialog.open) return;
+        delete host.dataset.mdShelfOpen;
         active = false;
         selection += 1;
         input.value = '';
@@ -322,14 +340,23 @@ function mountReadingImport(siteName) {
                 name => localStorage.getItem(name));
             changes.set(key, entries);
             nativeReadingImport.save(localStorage, changes);
+            refreshControls?.();
             showLibrary('Import complete.');
         } catch {
             status.textContent = 'Could not save the import. The previous reading data is intact.';
         }
     });
+    let refreshControls;
     if (standalone) {
         document.body.append(host);
-        mountLocalBookshelf(siteName, load, records => localStorage.setItem(key, JSON.stringify(records)), openShelf);
+        function reportError() {
+            openShelf();
+            status.textContent = 'Could not update the saved library. Check browser storage and retry.';
+        }
+        refreshControls = mountLocalBookshelf(siteName, load, records => {
+            try { localStorage.setItem(key, JSON.stringify(records)); return true; }
+            catch { reportError(); return false; }
+        }, openShelf, () => { openShelf(); showSaved(); }, reportError);
         if (asuraPage) {
             document.title = 'Library · Asura Scans';
             const pageStyle = document.createElement('style');

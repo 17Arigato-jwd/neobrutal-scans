@@ -101,6 +101,7 @@ test('preview, cancellation, import, reload and saved-page links in all four use
                 await page.evaluate(() => [...window.backupPanel.querySelectorAll('button')]
                     .find(button => button.textContent === 'Import 1 title').click());
                 assert.match(await page.evaluate(() => document.querySelector('#md-lib-modal [role=status]')?.textContent || window.backupPanel.querySelector('[role=status]').textContent), /Import complete/);
+                if (site === 'mangaread') assert.equal(await page.evaluate(() => document.activeElement.hasAttribute('data-md-reading-backups')), true);
                 if (site === 'comix' || site === 'mangaread') {
                     const comix = site === 'comix';
                     const key = comix ? 'md-comix-history' : 'md-history';
@@ -175,7 +176,7 @@ test('preview, cancellation, import, reload and saved-page links in all four use
                         assert.ok(new URL(page.url()).searchParams.has('neobrutal-library'));
                     } else {
                         await page.evaluate(() => { document.cookie = 'md_cr=' + encodeURIComponent(JSON.stringify([{
-                            title:'Legacy series', lastReadUrl:'/title/legacy/chapter/2/1', lastReadLbl:'Chapter 2', ts:1234,
+                            title:'Legacy series', seriesUrl:'/manga/legacy', lastReadUrl:'/chaptered.php?manga=188&chapter=8.5', lastReadLbl:'Chapter 2', ts:1234,
                         }])) + ';path=/'; });
                         await page.reload();
                         await page.addScriptTag({ content: script });
@@ -184,6 +185,13 @@ test('preview, cancellation, import, reload and saved-page links in all four use
                         assert.ok(await page.evaluate(() => window.backupPanel.textContent.includes('Legacy series')));
                     }
                     assert.ok(await page.evaluate(() => window.backupPanel.querySelector('.books').textContent.includes('Plan to Read')));
+                    await page.evaluate(key => localStorage.setItem(key, '[null]'), storageKey);
+                    await page.reload();
+                    await page.addScriptTag({ content: script });
+                    if (site === 'demonicscans') await page.evaluate(() => document.querySelector('button[data-md-library]').click());
+                    assert.match(await status(), /Could not read/);
+                    assert.equal(await page.evaluate(key => localStorage.getItem(key), storageKey), '[null]');
+
                 }
 
             } finally {

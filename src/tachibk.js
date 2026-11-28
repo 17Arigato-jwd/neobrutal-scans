@@ -55,16 +55,16 @@ const tachibk = (() => {
             const numeric = type === 'id' || type === 'int' || type === 'bool';
             if (numeric && wire === 2 && repeated) {
                 // Protobuf readers must accept packed and unpacked repeated scalars.
-                const packed = [];
+                const values = result[name] ??= [];
                 const end = offset;
                 offset -= raw.length;
-                while (offset < end) packed.push(varint().toString());
-                if (offset !== end) throw invalid();
-                if (packed.length <= 10000) (result[name] ??= []).push(...packed);
-                if (packed.length > 10000) throw invalid();
+                while (offset < end && values.length < 10000) values.push(varint().toString());
+                if (offset > end || (raw.length && (raw[raw.length - 1] & 128))) throw invalid();
+                offset = end;
                 continue;
             }
             if (wire !== (numeric ? 0 : 2)) throw invalid();
+            if (repeated && numeric && result[name]?.length >= 10000) continue;
             let value;
             if (type === 'id') value = BigInt.asIntN(64, raw).toString();
             else if (type === 'int') {

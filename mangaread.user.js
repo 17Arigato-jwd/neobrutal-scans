@@ -80,16 +80,16 @@
                 const numeric = type === 'id' || type === 'int' || type === 'bool';
                 if (numeric && wire === 2 && repeated) {
                     // Protobuf readers must accept packed and unpacked repeated scalars.
-                    const packed = [];
+                    const values = result[name] ??= [];
                     const end = offset;
                     offset -= raw.length;
-                    while (offset < end) packed.push(varint().toString());
-                    if (offset !== end) throw invalid();
-                    if (packed.length <= 10000) (result[name] ??= []).push(...packed);
-                    if (packed.length > 10000) throw invalid();
+                    while (offset < end && values.length < 10000) values.push(varint().toString());
+                    if (offset > end || (raw.length && (raw[raw.length - 1] & 128))) throw invalid();
+                    offset = end;
                     continue;
                 }
                 if (wire !== (numeric ? 0 : 2)) throw invalid();
+                if (repeated && numeric && result[name]?.length >= 10000) continue;
                 let value;
                 if (type === 'id') value = BigInt.asIntN(64, raw).toString();
                 else if (type === 'int') {
@@ -239,9 +239,11 @@
                     result.other += 1;
                     continue;
                 }
-                const legacySlug = known === sites.asurascans && asuraSlugs
-                    ? manga.url.match(/^\/series\/([\w-]+)\/?$/)?.[1] : null;
-                const seriesMemo = manga.memo?.slug ? manga.memo : { slug: asuraSlugs?.get(legacySlug) };
+                let legacySlug;
+                if (known === sites.asurascans && typeof manga.url === 'string') {
+                    try { legacySlug = new URL(manga.url, origin).pathname.match(/^\/series\/([\w-]+)\/?$/)?.[1]; } catch { /* unmatched route */ }
+                }
+                const seriesMemo = /^[\w-]+$/.test(manga.memo?.slug || '') ? manga.memo : { slug: asuraSlugs?.get(legacySlug) };
                 const seriesUrl = site === sites.mangaread && manga.source === mangaReadSource &&
                     /^\d+$/.test(manga.url) && typeof manga.memo?.path === 'string' && /^\/manga\//.test(manga.memo.path)
                     ? manga.memo.path : manga.url;
@@ -269,12 +271,15 @@
                     : new Set();
                 for (const chapter of chapters) {
                     const visit = history.get(chapter.url);
-                    if (!chapter.read && !chapter.bookmark && !chapter.page && !visit?.lastRead) continue;
-                    const legacyPrefix = manga.url.replace(/\/$/, '') + '/chapter/';
-                    const memo = chapter.memo?.mangaSlug ? chapter.memo : (site === sites.asurascans && chapter.url?.startsWith(legacyPrefix)
+                    if (!chapter.read && !chapter.bookmark && !chapter.page && !(chapter.pct > 0) && !visit?.lastRead) continue;
+                    let legacyChapter = false;
+                    if (legacySlug && typeof chapter.url === 'string') {
+                        try { legacyChapter = new URL(chapter.url, origin).pathname.startsWith('/series/' + legacySlug + '/chapter/'); } catch { /* unmatched route */ }
+                    }
+                    const memo = chapter.memo?.mangaSlug ? chapter.memo : (legacyChapter
                         ? { mangaSlug: seriesMemo.slug } : undefined);
                     const chapterUrl = site === sites.mangaread && manga.source === mangaReadSource &&
-                        /^[\w.-]+\/?$/.test(chapter.url) && !/^\.\.?\/?$/.test(chapter.url)
+                        /^[\w.-]+\/?(?:\?[^#]*)?$/.test(chapter.url) && !/^\.\.?(?:\/|\?|$)/.test(chapter.url)
                         ? series.canonical + '/' + chapter.url : chapter.url;
                     const link = route(chapterUrl, site, origin, true, 'chapter', memo,
                         legacyLinks.size === 1 ? series.key : undefined);
@@ -321,6 +326,10 @@
                     entries.set(entry.key, entry);
                     continue;
                 }
+                const ids = new Set([...old.chapters, ...entry.chapters]
+                    .filter(chapter => chapter.url.startsWith('/chaptered.php?'))
+                    .map(chapter => new URLSearchParams(chapter.url.split('?')[1]).get('manga')));
+                if (ids.size > 1) throw new Error('Conflicting Manga Demon series IDs for ' + entry.key);
                 const chapters = new Map(old.chapters.map(chapter => [chapter.url, chapter]));
                 for (const chapter of entry.chapters) chapters.set(chapter.url, mergeChapter(chapters.get(chapter.url), chapter));
                 entries.set(entry.key, {
@@ -370,11 +379,10 @@
                 const oldHistory = history;
                 let libraryChanged = false;
                 for (const entry of entries) {
-                    const chapter = latestChapter(entry);
-                    if (chapter) history = mergeHistory(history, {
-                        seriesPath: entry.url, url: chapter.url.split('?')[0], title: entry.title, label: chapter.name,
+                    for (const chapter of entry.chapters.filter(item => item.lastRead)) history = mergeHistory(history, {
+                        seriesPath: chapter.url.split('/').slice(0, 3).join('/'), url: chapter.url.split('?')[0], title: entry.title, label: chapter.name,
                         page: chapter.page + 1, totalPages: 0, cover: '', updatedAt: chapter.lastRead,
-                    }, 'seriesPath', 16);
+                    }, 'url', 16);
                     if (!entry.favorite) continue;
                     const names = entry.categories.length ? entry.categories : ['Plan to Read'];
                     for (const name of names) {
@@ -403,7 +411,7 @@
                     const chapterUrl = chapter ? new URL(chapter.url, origin).href : '';
                     if (chapter) history = mergeHistory(history, {
                         slug, series: entry.title, seriesUrl: url, chapterUrl, chapterLabel: chapter.name,
-                        cover: '', pct: chapter.pct || 0, updatedAt: chapter.lastRead,
+                        cover: '', page: chapter.read ? 0 : chapter.page, read: chapter.read, pct: chapter.pct || 0, updatedAt: chapter.lastRead,
                     }, 'slug', 30);
                     if (!entry.favorite) continue;
                     const names = entry.categories.length ? entry.categories : ['Plan to Read'];
@@ -452,7 +460,7 @@
                 const url = localPath(comix ? item.url : item.chapterUrl);
                 if (!entry || !url) continue;
                 entry.chapters.push({ url, name: comix ? item.label : item.chapterLabel,
-                    page: comix ? Math.max(0, (item.page || 1) - 1) : 0,
+                    page: comix ? Math.max(0, (item.page || 1) - 1) : item.page || 0, read: !!item.read,
                     pct: comix ? 0 : item.pct, lastRead: item.updatedAt || 1 });
             }
             return [...entries.values()];
@@ -465,13 +473,13 @@
                 for (const [key, value, before] of writes) {
                     if (value === before) continue;
                     storage.setItem(key, value);
-                    applied.push([key, before]);
+                    applied.push([key, value, before]);
                 }
             } catch (error) {
-                // Free the changed space first, so an earlier expansion cannot block a restore.
-                for (const [key] of applied) storage.removeItem(key);
-                for (const [key, before] of applied) {
-                    if (before !== null) storage.setItem(key, before);
+                for (const [key, value, before] of applied.reverse()) {
+                    if (storage.getItem(key) !== value) continue;
+                    if (before === null) storage.removeItem(key);
+                    else storage.setItem(key, before);
                 }
                 throw error;
             }
@@ -529,7 +537,20 @@
 
         function create(site, entries, origin, get) {
             const current = nativeReadingImport.collect(site, origin, get);
-            const data = { format, version: 1, site, entries: [...entries, ...current] };
+            const native = site === 'comix' || site === 'mangaread';
+            const identity = url => site === 'comix' ? url.split('/').pop().split('-')[0] : url.toLowerCase();
+            const membership = new Map(current.filter(item => item.favorite).map(item => [identity(item.url), item]));
+            const nativePaths = new Map(current.map(item => [identity(item.url), item.url]));
+            function currentPath(item) {
+                const id = identity(item.url);
+                return membership.get(id)?.url || nativePaths.get(id) || item.url;
+            }
+            const records = native ? [
+                ...entries.filter(item => !item.favorite || nativePaths.has(identity(item.url)))
+                    .map(item => ({ ...item, url: currentPath(item), favorite: false, categories: [] })),
+                ...current.map(item => ({ ...item, url: currentPath(item) })),
+            ] : entries;
+            const data = { format, version: 1, site, entries: records };
             const validated = plan(data, site, origin, []).entries;
             const payload = JSON.stringify({ ...data, entries: readingImport.merge([], validated) });
             const file = new Blob([payload], { type: 'application/json' });
@@ -542,12 +563,24 @@
 
     'use strict';
 
-    function mountLocalBookshelf(site, load, save, openShelf) {
+    function mountLocalBookshelf(site, load, save, openShelf, openBackup, reportError) {
         const asura = site === 'asurascans';
         const routes = readingImport.sites[site];
         const path = location.pathname.replace(/\/$/, '');
         const series = path.match(routes.series);
-        const reader = path.match(routes.chapter);
+        function readerRoute(url, seriesUrl) {
+            if (url.origin !== location.origin) return null;
+            const pretty = url.pathname.replace(/\/$/, '').match(routes.chapter);
+            if (pretty) return { slug: pretty[1], number: url.pathname.split('/chapter/')[1].split('/')[0] };
+            if (asura || url.pathname !== '/chaptered.php' || !seriesUrl ||
+                [...url.searchParams].length !== 2 || !/^\d+$/.test(url.searchParams.get('manga') || '') ||
+                !/^\d+(?:\.\d+)?$/.test(url.searchParams.get('chapter') || '')) return null;
+            let series;
+            try { series = new URL(seriesUrl, location.origin); } catch { return null; }
+            const slug = series.pathname.replace(/\/$/, '').match(routes.series)?.[1];
+            return slug && series.origin === location.origin ? { slug, number: url.searchParams.get('chapter') } : null;
+        }
+        const reader = readerRoute(new URL(location.href), document.querySelector('.chapter-info h1 a')?.href);
         const seriesPath = slug => (asura ? '/comics/' : '/manga/') + slug;
         function entry(slug, title) {
             return { key: slug, url: seriesPath(slug), title: title || slug.replaceAll('-', ' '),
@@ -557,7 +590,8 @@
             return { url, name, page, lastRead, read: false, bookmark: false, duration: 0, scanlator: '' };
         }
         function merge(records) {
-            save(readingImport.merge(load(), records));
+            try { return save(readingImport.merge(load(), records)); }
+            catch { reportError(); return false; }
         }
         if (!asura) {
             const cookie = document.cookie.match(/(?:^|;\s*)md_cr=([^;]+)/);
@@ -566,9 +600,9 @@
                     const records = [];
                     for (const item of JSON.parse(decodeURIComponent(cookie[1]))) {
                         const url = new URL(item.lastReadUrl, location.origin);
-                        const match = url.pathname.match(routes.chapter);
+                        const match = readerRoute(url, item.seriesUrl);
                         if (url.origin !== location.origin || !match || !Number.isSafeInteger(item.ts)) continue;
-                        const record = entry(match[1], item.title);
+                        const record = entry(match.slug, item.title);
                         record.chapters.push(chapter(url.pathname + url.search, item.lastReadLbl, item.ts));
                         records.push(record);
                     }
@@ -585,10 +619,9 @@
                     return rect.bottom > 0 && rect.top < innerHeight;
                 });
                 if (index < 0 || index === lastPage) return;
-                const record = entry(reader[1]);
-                record.chapters.push(chapter(path + location.search, 'Chapter ' + path.split('/chapter/')[1].split('/')[0], Date.now(), index));
-                merge([record]);
-                lastPage = index;
+                const record = entry(reader.slug);
+                record.chapters.push(chapter(path + location.search, 'Chapter ' + reader.number, Date.now(), index));
+                if (merge([record])) lastPage = index;
             }
             let queued = false;
             function schedule() {
@@ -607,18 +640,29 @@
         if (asura) launch.href = '/?neobrutal-library';
         else launch.addEventListener('click', openShelf);
         slot.append(launch);
+        if (asura && !location.search.includes('neobrutal-library') && /^(?:|\/(?:comics|browse(?:\/comics)?))$/.test(path)) {
+            const backup = document.createElement('button');
+            backup.textContent = 'Import backup';
+            backup.addEventListener('click', openBackup);
+            slot.append(backup);
+        }
         if (series) {
             const title = document.querySelector('h1');
             const button = document.createElement('button');
             const existing = () => load().find(item => item.key === series[1]);
             const lists = document.createElement('select');
             lists.setAttribute('aria-label', 'Save to reading list');
-            for (const name of new Set(['Currently Reading', 'Plan to Read', 'Completed', ...load().flatMap(item => item.categories)])) lists.add(new Option(name, name));
-            lists.value = existing()?.categories[0] || 'Currently Reading';
-            const update = () => { button.textContent = existing()?.favorite ? 'Saved to library' : 'Save to library'; };
-            update();
+            function update() {
+                const item = existing();
+                lists.replaceChildren();
+                for (const name of new Set(['Currently Reading', 'Plan to Read', 'Completed', ...load().flatMap(row => row.categories)])) lists.add(new Option(name, name));
+                lists.value = item?.categories[0] || 'Currently Reading';
+                button.textContent = item?.favorite ? 'Saved to library' : 'Save to library';
+            }
+            try { update(); } catch { reportError(); }
             button.addEventListener('click', () => {
-                const records = load();
+                let records;
+                try { records = load(); } catch { reportError(); return; }
                 const item = records.find(row => row.key === series[1]) || entry(series[1]);
                 item.title = title?.textContent.trim() || item.title;
                 item.favorite = !item.favorite;
@@ -626,15 +670,16 @@
                 const cover = document.querySelector('meta[property="og:image"]')?.content;
                 if (cover && /^https?:/i.test(cover)) item.cover = cover;
                 if (item.favorite) item.addedAt ||= Date.now();
-                save([...records.filter(row => row.key !== item.key), item].filter(row => row.favorite || row.chapters.length));
-                update();
+                if (save([...records.filter(row => row.key !== item.key), item].filter(row => row.favorite || row.chapters.length))) update();
             });
             lists.addEventListener('change', () => {
-                const records = load();
+                let records;
+                try { records = load(); } catch { reportError(); return; }
                 const item = records.find(record => record.key === series[1] && record.favorite);
-                if (item) { item.categories = [lists.value]; save(records); }
+                if (item) { item.categories = [lists.value]; if (!save(records)) update(); }
             });
             (title?.parentElement || slot).append(lists, button);
+            return update;
         }
     }
 
@@ -731,7 +776,10 @@
         }
         function load() {
             const entries = JSON.parse(localStorage.getItem(key) ?? '[]');
-            if (!Array.isArray(entries)) throw new Error('Stored reading data is invalid.');
+            if (!Array.isArray(entries) || entries.some(item => !item || typeof item.key !== 'string' ||
+                typeof item.title !== 'string' || typeof item.url !== 'string' || !Array.isArray(item.categories) ||
+                !item.categories.every(name => typeof name === 'string') || !Array.isArray(item.chapters) ||
+                !item.chapters.every(chapter => chapter && typeof chapter.url === 'string'))) throw new Error('Stored reading data is invalid.');
             return entries;
         }
         function link(parent, path, label) {
@@ -846,7 +894,20 @@
         }
         function showSaved() {
             view('backup');
-            download.disabled = !load().length && !nativeReadingImport.collect(siteName, location.origin, name => localStorage.getItem(name)).length;
+            try {
+                const entries = load();
+                const native = nativeReadingImport.collect(siteName, location.origin, name => localStorage.getItem(name));
+                download.disabled = !entries.length && !native.length;
+                if (siteName === 'comix' && entries.length) {
+                    catalog.hidden = false;
+                    catalog.open = false;
+                    summary.textContent = 'Saved reading data (' + entries.length + ')';
+                    render(results, entries);
+                }
+            } catch {
+                download.disabled = true;
+                status.textContent = 'Could not read the saved reading data.';
+            }
             choose.focus();
         }
         function drawBooks() {
@@ -863,14 +924,14 @@
             ++selection;
             if (standalone) {
                 view('library');
-                drawBooks();
-                status.textContent = message;
+                try { drawBooks(); status.textContent = message; }
+                catch { books.replaceChildren(); status.textContent = 'Could not read the saved library. Check the stored data and reopen Library to retry.'; }
                 backups.focus();
             } else if (panel) {
                 const current = panel;
                 current.replaceChildren(contents);
                 if (message) current.dispatchEvent(new CustomEvent('reading-library-updated', { detail: message }));
-                current.querySelector('[data-md-reading-backups]')?.focus();
+                document.querySelector('#md-lib-modal [data-md-reading-backups]')?.focus();
                 panel = null;
                 active = false;
             }
@@ -878,6 +939,7 @@
         function openShelf() {
             active = true;
             if (dialog instanceof HTMLDialogElement && !dialog.open) dialog.showModal();
+            if (dialog.open) host.dataset.mdShelfOpen = '';
             showLibrary();
         }
         filter.addEventListener('change', drawBooks);
@@ -920,6 +982,7 @@
         });
         dialog.addEventListener('close', () => {
             if (dialog.open) return;
+            delete host.dataset.mdShelfOpen;
             active = false;
             selection += 1;
             input.value = '';
@@ -962,14 +1025,23 @@
                     name => localStorage.getItem(name));
                 changes.set(key, entries);
                 nativeReadingImport.save(localStorage, changes);
+                refreshControls?.();
                 showLibrary('Import complete.');
             } catch {
                 status.textContent = 'Could not save the import. The previous reading data is intact.';
             }
         });
+        let refreshControls;
         if (standalone) {
             document.body.append(host);
-            mountLocalBookshelf(siteName, load, records => localStorage.setItem(key, JSON.stringify(records)), openShelf);
+            function reportError() {
+                openShelf();
+                status.textContent = 'Could not update the saved library. Check browser storage and retry.';
+            }
+            refreshControls = mountLocalBookshelf(siteName, load, records => {
+                try { localStorage.setItem(key, JSON.stringify(records)); return true; }
+                catch { reportError(); return false; }
+            }, openShelf, () => { openShelf(); showSaved(); }, reportError);
             if (asuraPage) {
                 document.title = 'Library · Asura Scans';
                 const pageStyle = document.createElement('style');
@@ -11617,7 +11689,7 @@
             const pct = Math.max(0, Math.min(100, Number(it.pct) || 0));
             return `<div class="md-cr-card" data-slug="${it.slug.replace(/"/g, '&quot;')}">
                 <button type="button" class="md-cr-rm" data-rm="${it.slug.replace(/"/g, '&quot;')}" title="Remove from Continue Reading" aria-label="Remove">&times;</button>
-                <a href="${it.chapterUrl.replace(/"/g, '&quot;')}" style="text-decoration:none;color:inherit;display:flex;flex-direction:column;flex:1">
+                <a href="${(it.chapterUrl + (!it.read && it.page > 0 ? '#neobrutal-page=' + it.page : '')).replace(/"/g, '&quot;')}" style="text-decoration:none;color:inherit;display:flex;flex-direction:column;flex:1">
                     <div class="md-cr-thumb">${img ? `<img src="${img.replace(/"/g, '&quot;')}" alt="" loading="lazy" decoding="async">` : ''}</div>
                     <div class="md-cr-bar"><i style="width:${pct}%"></i></div>
                     <div class="md-cr-meta">

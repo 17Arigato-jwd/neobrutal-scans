@@ -32,11 +32,10 @@ const nativeReadingImport = (() => {
             const oldHistory = history;
             let libraryChanged = false;
             for (const entry of entries) {
-                const chapter = latestChapter(entry);
-                if (chapter) history = mergeHistory(history, {
-                    seriesPath: entry.url, url: chapter.url.split('?')[0], title: entry.title, label: chapter.name,
+                for (const chapter of entry.chapters.filter(item => item.lastRead)) history = mergeHistory(history, {
+                    seriesPath: chapter.url.split('/').slice(0, 3).join('/'), url: chapter.url.split('?')[0], title: entry.title, label: chapter.name,
                     page: chapter.page + 1, totalPages: 0, cover: '', updatedAt: chapter.lastRead,
-                }, 'seriesPath', 16);
+                }, 'url', 16);
                 if (!entry.favorite) continue;
                 const names = entry.categories.length ? entry.categories : ['Plan to Read'];
                 for (const name of names) {
@@ -65,7 +64,7 @@ const nativeReadingImport = (() => {
                 const chapterUrl = chapter ? new URL(chapter.url, origin).href : '';
                 if (chapter) history = mergeHistory(history, {
                     slug, series: entry.title, seriesUrl: url, chapterUrl, chapterLabel: chapter.name,
-                    cover: '', pct: chapter.pct || 0, updatedAt: chapter.lastRead,
+                    cover: '', page: chapter.read ? 0 : chapter.page, read: chapter.read, pct: chapter.pct || 0, updatedAt: chapter.lastRead,
                 }, 'slug', 30);
                 if (!entry.favorite) continue;
                 const names = entry.categories.length ? entry.categories : ['Plan to Read'];
@@ -114,7 +113,7 @@ const nativeReadingImport = (() => {
             const url = localPath(comix ? item.url : item.chapterUrl);
             if (!entry || !url) continue;
             entry.chapters.push({ url, name: comix ? item.label : item.chapterLabel,
-                page: comix ? Math.max(0, (item.page || 1) - 1) : 0,
+                page: comix ? Math.max(0, (item.page || 1) - 1) : item.page || 0, read: !!item.read,
                 pct: comix ? 0 : item.pct, lastRead: item.updatedAt || 1 });
         }
         return [...entries.values()];
@@ -127,13 +126,13 @@ const nativeReadingImport = (() => {
             for (const [key, value, before] of writes) {
                 if (value === before) continue;
                 storage.setItem(key, value);
-                applied.push([key, before]);
+                applied.push([key, value, before]);
             }
         } catch (error) {
-            // Free the changed space first, so an earlier expansion cannot block a restore.
-            for (const [key] of applied) storage.removeItem(key);
-            for (const [key, before] of applied) {
-                if (before !== null) storage.setItem(key, before);
+            for (const [key, value, before] of applied.reverse()) {
+                if (storage.getItem(key) !== value) continue;
+                if (before === null) storage.removeItem(key);
+                else storage.setItem(key, before);
             }
             throw error;
         }

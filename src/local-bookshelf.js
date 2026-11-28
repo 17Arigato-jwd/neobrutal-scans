@@ -1,11 +1,23 @@
 'use strict';
 
-function mountLocalBookshelf(site, load, save, openShelf) {
+function mountLocalBookshelf(site, load, save, openShelf, openBackup, reportError) {
     const asura = site === 'asurascans';
     const routes = readingImport.sites[site];
     const path = location.pathname.replace(/\/$/, '');
     const series = path.match(routes.series);
-    const reader = path.match(routes.chapter);
+    function readerRoute(url, seriesUrl) {
+        if (url.origin !== location.origin) return null;
+        const pretty = url.pathname.replace(/\/$/, '').match(routes.chapter);
+        if (pretty) return { slug: pretty[1], number: url.pathname.split('/chapter/')[1].split('/')[0] };
+        if (asura || url.pathname !== '/chaptered.php' || !seriesUrl ||
+            [...url.searchParams].length !== 2 || !/^\d+$/.test(url.searchParams.get('manga') || '') ||
+            !/^\d+(?:\.\d+)?$/.test(url.searchParams.get('chapter') || '')) return null;
+        let series;
+        try { series = new URL(seriesUrl, location.origin); } catch { return null; }
+        const slug = series.pathname.replace(/\/$/, '').match(routes.series)?.[1];
+        return slug && series.origin === location.origin ? { slug, number: url.searchParams.get('chapter') } : null;
+    }
+    const reader = readerRoute(new URL(location.href), document.querySelector('.chapter-info h1 a')?.href);
     const seriesPath = slug => (asura ? '/comics/' : '/manga/') + slug;
     function entry(slug, title) {
         return { key: slug, url: seriesPath(slug), title: title || slug.replaceAll('-', ' '),
@@ -15,7 +27,8 @@ function mountLocalBookshelf(site, load, save, openShelf) {
         return { url, name, page, lastRead, read: false, bookmark: false, duration: 0, scanlator: '' };
     }
     function merge(records) {
-        save(readingImport.merge(load(), records));
+        try { return save(readingImport.merge(load(), records)); }
+        catch { reportError(); return false; }
     }
     if (!asura) {
         const cookie = document.cookie.match(/(?:^|;\s*)md_cr=([^;]+)/);
@@ -24,9 +37,9 @@ function mountLocalBookshelf(site, load, save, openShelf) {
                 const records = [];
                 for (const item of JSON.parse(decodeURIComponent(cookie[1]))) {
                     const url = new URL(item.lastReadUrl, location.origin);
-                    const match = url.pathname.match(routes.chapter);
+                    const match = readerRoute(url, item.seriesUrl);
                     if (url.origin !== location.origin || !match || !Number.isSafeInteger(item.ts)) continue;
-                    const record = entry(match[1], item.title);
+                    const record = entry(match.slug, item.title);
                     record.chapters.push(chapter(url.pathname + url.search, item.lastReadLbl, item.ts));
                     records.push(record);
                 }
@@ -43,10 +56,9 @@ function mountLocalBookshelf(site, load, save, openShelf) {
                 return rect.bottom > 0 && rect.top < innerHeight;
             });
             if (index < 0 || index === lastPage) return;
-            const record = entry(reader[1]);
-            record.chapters.push(chapter(path + location.search, 'Chapter ' + path.split('/chapter/')[1].split('/')[0], Date.now(), index));
-            merge([record]);
-            lastPage = index;
+            const record = entry(reader.slug);
+            record.chapters.push(chapter(path + location.search, 'Chapter ' + reader.number, Date.now(), index));
+            if (merge([record])) lastPage = index;
         }
         let queued = false;
         function schedule() {
@@ -65,18 +77,29 @@ function mountLocalBookshelf(site, load, save, openShelf) {
     if (asura) launch.href = '/?neobrutal-library';
     else launch.addEventListener('click', openShelf);
     slot.append(launch);
+    if (asura && !location.search.includes('neobrutal-library') && /^(?:|\/(?:comics|browse(?:\/comics)?))$/.test(path)) {
+        const backup = document.createElement('button');
+        backup.textContent = 'Import backup';
+        backup.addEventListener('click', openBackup);
+        slot.append(backup);
+    }
     if (series) {
         const title = document.querySelector('h1');
         const button = document.createElement('button');
         const existing = () => load().find(item => item.key === series[1]);
         const lists = document.createElement('select');
         lists.setAttribute('aria-label', 'Save to reading list');
-        for (const name of new Set(['Currently Reading', 'Plan to Read', 'Completed', ...load().flatMap(item => item.categories)])) lists.add(new Option(name, name));
-        lists.value = existing()?.categories[0] || 'Currently Reading';
-        const update = () => { button.textContent = existing()?.favorite ? 'Saved to library' : 'Save to library'; };
-        update();
+        function update() {
+            const item = existing();
+            lists.replaceChildren();
+            for (const name of new Set(['Currently Reading', 'Plan to Read', 'Completed', ...load().flatMap(row => row.categories)])) lists.add(new Option(name, name));
+            lists.value = item?.categories[0] || 'Currently Reading';
+            button.textContent = item?.favorite ? 'Saved to library' : 'Save to library';
+        }
+        try { update(); } catch { reportError(); }
         button.addEventListener('click', () => {
-            const records = load();
+            let records;
+            try { records = load(); } catch { reportError(); return; }
             const item = records.find(row => row.key === series[1]) || entry(series[1]);
             item.title = title?.textContent.trim() || item.title;
             item.favorite = !item.favorite;
@@ -84,14 +107,15 @@ function mountLocalBookshelf(site, load, save, openShelf) {
             const cover = document.querySelector('meta[property="og:image"]')?.content;
             if (cover && /^https?:/i.test(cover)) item.cover = cover;
             if (item.favorite) item.addedAt ||= Date.now();
-            save([...records.filter(row => row.key !== item.key), item].filter(row => row.favorite || row.chapters.length));
-            update();
+            if (save([...records.filter(row => row.key !== item.key), item].filter(row => row.favorite || row.chapters.length))) update();
         });
         lists.addEventListener('change', () => {
-            const records = load();
+            let records;
+            try { records = load(); } catch { reportError(); return; }
             const item = records.find(record => record.key === series[1] && record.favorite);
-            if (item) { item.categories = [lists.value]; save(records); }
+            if (item) { item.categories = [lists.value]; if (!save(records)) update(); }
         });
         (title?.parentElement || slot).append(lists, button);
+        return update;
     }
 }

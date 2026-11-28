@@ -8,10 +8,10 @@ const { gzipSync } = require('node:zlib');
 const { test } = require('node:test');
 
 const source = name => fs.readFileSync(path.join(__dirname, '..', 'src', name + '.js'), 'utf8');
-const { tachibk, readingImport, nativeReadingImport } = vm.runInNewContext(
-    [source('tachibk'), source('reading-import'), source('reading-import-native'),
-        '({ tachibk, readingImport, nativeReadingImport })'].join('\n'),
-    { TextDecoder, DecompressionStream, Uint8Array, URL },
+const { tachibk, readingImport, nativeReadingImport, readingBackup } = vm.runInNewContext(
+    [source('tachibk'), source('reading-import'), source('reading-import-native'), source('reading-backup'),
+        '({ tachibk, readingImport, nativeReadingImport, readingBackup })'].join('\n'),
+    { TextDecoder, DecompressionStream, Uint8Array, URL, URLSearchParams, Blob },
 );
 
 function varint(value) {
@@ -119,7 +119,10 @@ test('merges Comix history and categories while preserving newer history and exi
         addedAt: 20, categories: ['Weekly'], chapters: [chapter] };
     const get = key => storage.get(key) ?? null;
     const first = nativeReadingImport.updates('comix', [entry], 'https://comix.to', get);
-    assert.equal(first.has('md-comix-history'), false);
+    const mergedHistory = first.get('md-comix-history');
+    assert.deepEqual(normalize(mergedHistory.map(row => row.url)), [history[0].url, chapter.url]);
+    assert.equal(mergedHistory[1].seriesPath, history[0].seriesPath);
+    storage.set('md-comix-history', JSON.stringify(mergedHistory));
     assert.equal(first.get('md-comix-lists').lists.at(-1).items[0].path, entry.url);
     storage.set('md-comix-lists', JSON.stringify(first.get('md-comix-lists')));
     assert.equal(nativeReadingImport.updates('comix', [entry], 'https://comix.to', get).size, 0);
@@ -229,4 +232,56 @@ test('maps Suwayomi MangaRead paths and checks the Comix series ID independently
     assert.equal(comix.entries[0]?.chapters[0]?.url, '/' + comixChapter);
     assert.equal(comix.entries[0].chapters.length, 1);
     assert.equal(comix.unmatchedChapters, 1);
+});
+
+test('literal absolute legacy Asura links use listing fallback when memo is invalid', () => {
+    const input = { manga: [{ source: String(asuraId), url: origin + '/series/example',
+        memo: { slug: 'invalid slug' }, chapters: [{ url: '/series/example/chapter/1', read: true }] }] };
+    const result = readingImport.preview(input, 'asurascans', origin, [origin + '/comics/example-deadbeef']);
+    assert.equal(result.entries[0].chapters[0].url, '/comics/example-deadbeef/chapter/1');
+});
+
+test('MangaRead retains a suffix query and percentage-only progress', () => {
+    const input = { manga: [{ source: '2681651342533848540', url: '/manga/example',
+        chapters: [{ url: 'chapter-2/?style=list', pct: 24 }, { url: '../?style=list', pct: 24 }] }] };
+    const result = readingImport.preview(input, 'mangaread', 'https://www.mangaread.org');
+    assert.equal(result.entries[0].chapters[0].url, '/manga/example/chapter-2?style=list');
+    assert.equal(result.entries[0].chapters[0].pct, 24);
+    assert.equal(result.unmatchedChapters, 1);
+});
+
+test('rollback preserves a concurrent writer', () => {
+    const values = new Map();
+    const storage = { getItem: key => values.get(key) ?? null, removeItem: key => values.delete(key),
+        setItem(key, value) {
+            if (key === 'fail') { values.set('new', 'concurrent'); throw Error('quota'); }
+            values.set(key, value);
+        } };
+    assert.throws(() => nativeReadingImport.save(storage, new Map([['new', []], ['fail', []]])));
+    assert.equal(values.get('new'), 'concurrent');
+});
+
+test('rejects merging one Demonic slug across numeric series IDs', () => {
+    const record = id => ({ key: 'sample', categories: [], chapters: [{ url: '/chaptered.php?manga=' + id + '&chapter=1' }] });
+    assert.throws(() => readingImport.merge([record(188)], [record(189)]), /Conflicting/);
+});
+
+test('caps mixed packed and unpacked category IDs and rejects a split varint', async () => {
+    const data = await tachibk.read(backup(manga(asuraId, '/comics/sample',
+        number(17, 2), bytes(17, Buffer.alloc(10001, 1)), number(17, 3))));
+    assert.equal(data.manga[0].categories.length, 10000);
+    assert.equal(data.manga[0].categories[0], '2');
+    await assert.rejects(tachibk.read(backup(manga(asuraId, '/comics/sample', bytes(17, Buffer.from([128])), number(17, 1)))));
+});
+
+test('exports current MangaRead membership and keeps imported chapter detail for saved series', async () => {
+    const imported = ['kept', 'removed'].map(key => ({ key, url: '/manga/' + key, title: key, favorite: true,
+        categories: ['Old list'], chapters: [{ url: '/manga/' + key + '/chapter-2', pct: 23 }] }));
+    const library = { Weekly: [{ slug: 'kept', url: '/manga/kept/', title: 'kept' }] };
+    const backup = readingBackup.create('mangaread', imported, 'https://www.mangaread.org',
+        key => key === 'md-library' ? JSON.stringify(library) : null);
+    const { entries } = JSON.parse(await backup.text());
+    assert.equal(entries.length, 1);
+    assert.deepEqual(entries[0].categories, ['Weekly']);
+    assert.equal(entries[0].chapters[0].pct, 23);
 });

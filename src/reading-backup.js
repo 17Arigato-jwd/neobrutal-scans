@@ -47,7 +47,20 @@ const readingBackup = (() => {
 
     function create(site, entries, origin, get) {
         const current = nativeReadingImport.collect(site, origin, get);
-        const data = { format, version: 1, site, entries: [...entries, ...current] };
+        const native = site === 'comix' || site === 'mangaread';
+        const identity = url => site === 'comix' ? url.split('/').pop().split('-')[0] : url.toLowerCase();
+        const membership = new Map(current.filter(item => item.favorite).map(item => [identity(item.url), item]));
+        const nativePaths = new Map(current.map(item => [identity(item.url), item.url]));
+        function currentPath(item) {
+            const id = identity(item.url);
+            return membership.get(id)?.url || nativePaths.get(id) || item.url;
+        }
+        const records = native ? [
+            ...entries.filter(item => !item.favorite || nativePaths.has(identity(item.url)))
+                .map(item => ({ ...item, url: currentPath(item), favorite: false, categories: [] })),
+            ...current.map(item => ({ ...item, url: currentPath(item) })),
+        ] : entries;
+        const data = { format, version: 1, site, entries: records };
         const validated = plan(data, site, origin, []).entries;
         const payload = JSON.stringify({ ...data, entries: readingImport.merge([], validated) });
         const file = new Blob([payload], { type: 'application/json' });
