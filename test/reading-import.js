@@ -209,3 +209,24 @@ test('retains reading data alongside current TachiyomiSY and Komikku fork fields
     assert.equal(entries[0].chapters[0].page, 2);
     assert.equal(entries[0].chapters[0].lastRead, 150);
 });
+
+test('maps Suwayomi MangaRead paths and checks the Comix series ID independently of its slug', async () => {
+    const mangaReadId = 2681651342533848540n;
+    const comixChapter = 'title/abc-example/765-chapter-2.5';
+    const decoded = await tachibk.read(backup(
+        manga(mangaReadId, '1122',
+            bytes(112, '{"path":"/manga/example/"}'),
+            message(16, bytes(1, 'chapter-2-5'), number(5, 1)),
+            message(104, bytes(1, 'chapter-2-5'), number(2, 123))),
+        manga(comixId, '/abc',
+            message(16, bytes(1, comixChapter), number(4, 1)),
+            message(16, bytes(1, 'title/abcd-example/766-chapter-2.5'), number(4, 1))),
+    ));
+    const mangaRead = readingImport.preview(decoded, 'mangaread', 'https://www.mangaread.org');
+    assert.equal(mangaRead.entries[0]?.chapters[0]?.url, '/manga/example/chapter-2-5');
+    assert.equal(mangaRead.entries[0].chapters[0].lastRead, 123);
+    const comix = readingImport.preview(decoded, 'comix', 'https://comix.to');
+    assert.equal(comix.entries[0]?.chapters[0]?.url, '/' + comixChapter);
+    assert.equal(comix.entries[0].chapters.length, 1);
+    assert.equal(comix.unmatchedChapters, 1);
+});

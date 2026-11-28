@@ -151,6 +151,7 @@
     'use strict';
 
     const readingImport = (() => {
+        const mangaReadSource = '2681651342533848540';
         const mangaDemonSource = '2900023289777642714';
         const sites = {
             asurascans: {
@@ -166,7 +167,7 @@
                 chapter: /^\/title\/([\w-]+)\/\d+-chapter-[\w.-]+$/,
             },
             mangaread: {
-                ids: [], names: /^mangaread(?:\.org)?$/i, hosts: ['mangaread.org'],
+                ids: [mangaReadSource], names: /^mangaread(?:\.org)?$/i, hosts: ['mangaread.org'],
                 series: /^\/manga\/([\w-]+)$/,
                 chapter: /^\/manga\/([\w-]+)\/[^/]+$/,
             },
@@ -244,7 +245,10 @@
                 const legacySlug = known === sites.asurascans && asuraSlugs
                     ? manga.url.match(/^\/series\/([\w-]+)\/?$/)?.[1] : null;
                 const seriesMemo = manga.memo?.slug ? manga.memo : { slug: asuraSlugs?.get(legacySlug) };
-                const series = route(manga.url, site, origin, known === site, 'series', seriesMemo);
+                const seriesUrl = site === sites.mangaread && manga.source === mangaReadSource &&
+                    /^\d+$/.test(manga.url) && typeof manga.memo?.path === 'string' && /^\/manga\//.test(manga.memo.path)
+                    ? manga.memo.path : manga.url;
+                const series = route(seriesUrl, site, origin, known === site, 'series', seriesMemo);
                 if (!series) {
                     result[known === site ? 'unmatched' : 'other'] += 1;
                     continue;
@@ -272,9 +276,14 @@
                     const legacyPrefix = manga.url.replace(/\/$/, '') + '/chapter/';
                     const memo = chapter.memo?.mangaSlug ? chapter.memo : (site === sites.asurascans && chapter.url?.startsWith(legacyPrefix)
                         ? { mangaSlug: seriesMemo.slug } : undefined);
-                    const link = route(chapter.url, site, origin, true, 'chapter', memo,
+                    const chapterUrl = site === sites.mangaread && manga.source === mangaReadSource &&
+                        /^[\w.-]+\/?$/.test(chapter.url) && !/^\.\.?\/?$/.test(chapter.url)
+                        ? series.canonical + '/' + chapter.url : chapter.url;
+                    const link = route(chapterUrl, site, origin, true, 'chapter', memo,
                         legacyLinks.size === 1 ? series.key : undefined);
-                    if (!link || link.key !== series.key) {
+                    const comixIdMatches = site === sites.comix && manga.source === site.ids[0] &&
+                        link?.key.split('-')[0] === series.key.split('-')[0];
+                    if (!link || (link.key !== series.key && !comixIdMatches)) {
                         result.unmatchedChapters += 1;
                         continue;
                     }
