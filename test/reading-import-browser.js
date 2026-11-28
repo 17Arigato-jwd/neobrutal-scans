@@ -51,7 +51,7 @@ test('preview, cancellation, import, reload and saved-page links in all four use
         env: { ...process.env, XDG_CONFIG_HOME: temp }, args: ['--no-sandbox'] });
     t.after(() => browser.close());
 
-    for (const [site, host, , chapter, markup] of sites) {
+    for (const [site, host, series, chapter, markup] of sites) {
         await t.test(site, async () => {
             const page = await browser.newPage();
             try {
@@ -77,7 +77,11 @@ test('preview, cancellation, import, reload and saved-page links in all four use
                     : source;
                 const open = () => page.evaluate(() => {
                     window.openTestLibrary?.();
-                    document.querySelector('[data-md-reading-backups]').click();
+                    if (window.openTestLibrary) document.querySelector('[data-md-reading-backups]').click();
+                    else {
+                        document.querySelector('button[data-md-library]')?.click();
+                        [...window.backupPanel.querySelectorAll('button')].find(button => button.textContent === 'Backups').click();
+                    }
                 });
                 const status = () => page.evaluate(() => window.backupPanel.querySelector('[role=status]').textContent);
                 const preview = async () => {
@@ -85,18 +89,18 @@ test('preview, cancellation, import, reload and saved-page links in all four use
                     const input = await page.evaluateHandle(() => window.backupPanel.querySelector('input'));
                     await input.uploadFile(file);
                     await input.dispose();
-                    await page.waitForFunction(() => window.backupPanel.querySelector('[role=status]').textContent.includes('1 titles ready'));
+                    await page.waitForFunction(() => window.backupPanel.querySelector('h2').textContent.includes('1 title ready'));
                 };
                 const storageKey = 'neobrutal-scans:imported-reading:v1';
-                await page.goto('https://' + host + '/');
+                await page.goto('https://' + host + (site === 'asurascans' ? '/?neobrutal-library' : '/'));
                 await page.addScriptTag({ content: script });
                 await preview();
                 assert.equal(await page.evaluate(key => localStorage.getItem(key), storageKey), null);
-                await page.evaluate(() => window.backupPanel.querySelector('dialog').close());
+                await page.evaluate(() => [...window.backupPanel.querySelectorAll('button')].find(button => button.textContent === 'Cancel').click());
                 await preview();
                 await page.evaluate(() => [...window.backupPanel.querySelectorAll('button')]
-                    .find(button => button.textContent === 'Import into this browser').click());
-                assert.match(await status(), /Import complete/);
+                    .find(button => button.textContent === 'Import 1 title').click());
+                assert.match(await page.evaluate(() => document.querySelector('#md-lib-modal [role=status]')?.textContent || window.backupPanel.querySelector('[role=status]').textContent), /Import complete/);
                 if (site === 'comix' || site === 'mangaread') {
                     const comix = site === 'comix';
                     const key = comix ? 'md-comix-history' : 'md-history';
@@ -111,6 +115,7 @@ test('preview, cancellation, import, reload and saved-page links in all four use
                     assert.equal(saved.title, 'Sample');
                     assert.equal(new URL(data.history[0].url ?? data.history[0].chapterUrl, 'https://' + host).pathname, chapter);
                 }
+                await open();
                 const contents = await page.evaluate(async () => {
                     const create = URL.createObjectURL;
                     let file;
@@ -121,7 +126,7 @@ test('preview, cancellation, import, reload and saved-page links in all four use
                     };
                     try {
                         [...window.backupPanel.querySelectorAll('button')]
-                            .find(button => button.textContent.startsWith('Export backup')).click();
+                            .find(button => button.textContent === 'Download JSON').click();
                         return file.text();
                     } finally {
                         URL.createObjectURL = create;
@@ -138,20 +143,49 @@ test('preview, cancellation, import, reload and saved-page links in all four use
                 await upload.uploadFile(json);
                 await upload.dispose();
                 await page.waitForFunction(() => window.backupPanel.querySelector('button:not([hidden])') &&
-                    window.backupPanel.querySelector('[role=status]').textContent.includes('1 titles ready'));
+                    window.backupPanel.querySelector('h2').textContent.includes('1 title ready'));
                 await page.evaluate(() => [...window.backupPanel.querySelectorAll('button')]
-                    .find(button => button.textContent === 'Import into this browser').click());
-                assert.match(await status(), /Import complete/);
+                    .find(button => button.textContent === 'Import 1 title').click());
+                assert.match(await page.evaluate(() => document.querySelector('#md-lib-modal [role=status]')?.textContent || window.backupPanel.querySelector('[role=status]').textContent), /Import complete/);
                 await page.reload();
                 await page.addScriptTag({ content: script });
-                await open();
-                const href = await page.evaluate(() => [...window.backupPanel.querySelectorAll('a')]
-                    .find(link => link.textContent === 'Continue reading').href);
+                const href = await page.evaluate(([key, path]) => {
+                    const chapter = JSON.parse(localStorage.getItem(key))[0].chapters.find(item => item.url === path);
+                    return location.origin + chapter.url + '#neobrutal-page=' + chapter.page;
+                }, [storageKey, chapter]);
                 assert.equal(href, 'https://' + host + chapter + '#neobrutal-page=1');
                 await page.goto(href);
                 await page.addScriptTag({ content: script });
                 assert.equal(await page.evaluate(() => window.resumeTarget), 'target');
                 assert.equal(new URL(page.url()).hash, '');
+                if (!native) {
+                    await page.goto('https://' + host + series);
+                    await page.evaluate(key => localStorage.removeItem(key), storageKey);
+                    await page.addScriptTag({ content: script });
+                    await page.evaluate(() => {
+                        const list = document.querySelector('[aria-label="Save to reading list"]');
+                        list.value = 'Plan to Read';
+                        [...document.querySelectorAll('button')].find(button => button.textContent === 'Save to library').click();
+                    });
+                    const saved = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), storageKey);
+                    assert.deepEqual(saved[0].categories, ['Plan to Read']);
+                    if (site === 'asurascans') {
+                        await page.click('a[data-md-library]');
+                        await page.addScriptTag({ content: script });
+                        assert.ok(new URL(page.url()).searchParams.has('neobrutal-library'));
+                    } else {
+                        await page.evaluate(() => { document.cookie = 'md_cr=' + encodeURIComponent(JSON.stringify([{
+                            title:'Legacy series', lastReadUrl:'/title/legacy/chapter/2/1', lastReadLbl:'Chapter 2', ts:1234,
+                        }])) + ';path=/'; });
+                        await page.reload();
+                        await page.addScriptTag({ content: script });
+                        await page.click('button[data-md-library]');
+                        assert.ok(await page.evaluate(() => window.backupPanel.querySelector('dialog').open));
+                        assert.ok(await page.evaluate(() => window.backupPanel.textContent.includes('Legacy series')));
+                    }
+                    assert.ok(await page.evaluate(() => window.backupPanel.querySelector('.books').textContent.includes('Plan to Read')));
+                }
+
             } finally {
                 await page.close();
             }
