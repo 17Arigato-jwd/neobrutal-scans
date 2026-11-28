@@ -70,8 +70,15 @@ test('preview, cancellation, import, reload and saved-page links in all four use
                     };
                     Element.prototype.scrollIntoView = function () { window.resumeTarget = this.id; };
                 });
-                const script = fs.readFileSync(path.join(__dirname, '..', site + '.user.js'), 'utf8');
-                const open = () => page.evaluate(() => window.backupPanel.querySelector('button').click());
+                const native = site === 'comix' || site === 'mangaread';
+                const source = fs.readFileSync(path.join(__dirname, '..', site + '.user.js'), 'utf8');
+                const script = native
+                    ? source.replace(/\}\)\(\);\s*$/, 'window.openTestLibrary = openLibraryModal;\n})();')
+                    : source;
+                const open = () => page.evaluate(() => {
+                    window.openTestLibrary?.();
+                    document.querySelector('[data-md-reading-backups]').click();
+                });
                 const status = () => page.evaluate(() => window.backupPanel.querySelector('[role=status]').textContent);
                 const preview = async () => {
                     await open();
@@ -104,6 +111,37 @@ test('preview, cancellation, import, reload and saved-page links in all four use
                     assert.equal(saved.title, 'Sample');
                     assert.equal(new URL(data.history[0].url ?? data.history[0].chapterUrl, 'https://' + host).pathname, chapter);
                 }
+                const contents = await page.evaluate(async () => {
+                    const create = URL.createObjectURL;
+                    let file;
+                    URL.createObjectURL = blob => { file = blob; return create(blob); };
+                    const click = HTMLAnchorElement.prototype.click;
+                    HTMLAnchorElement.prototype.click = function () {
+                        if (!this.download) click.call(this);
+                    };
+                    try {
+                        [...window.backupPanel.querySelectorAll('button')]
+                            .find(button => button.textContent === 'Export backup').click();
+                        return file.text();
+                    } finally {
+                        URL.createObjectURL = create;
+                        HTMLAnchorElement.prototype.click = click;
+                    }
+                });
+                const exported = JSON.parse(contents);
+                assert.equal(exported.site, site);
+                assert.equal(exported.entries[0].chapters[0].url, chapter);
+                const json = path.join(temp, site + '.json');
+                fs.writeFileSync(json, contents);
+                await page.evaluate(key => localStorage.removeItem(key), storageKey);
+                const upload = await page.evaluateHandle(() => window.backupPanel.querySelector('input'));
+                await upload.uploadFile(json);
+                await upload.dispose();
+                await page.waitForFunction(() => window.backupPanel.querySelector('button:not([hidden])') &&
+                    window.backupPanel.querySelector('[role=status]').textContent.includes('1 titles ready'));
+                await page.evaluate(() => [...window.backupPanel.querySelectorAll('button')]
+                    .find(button => button.textContent === 'Import into this browser').click());
+                assert.match(await status(), /Import complete/);
                 await page.reload();
                 await page.addScriptTag({ content: script });
                 await open();
