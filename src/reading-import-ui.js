@@ -40,17 +40,17 @@ function mountReadingImport(siteName) {
         :host { --backup-paper: var(--card, #fffaf0); --backup-ink: var(--ink, #221b1e);
             --backup-line: var(--bd, #221b1e); --backup-accent: var(--yellow, #e9bc52);
             --backup-font: var(--f-mono, "Courier Prime", "Courier New", monospace); }
-        dialog { box-sizing: border-box; width: min(700px, calc(100% - 2rem)); max-height: 88dvh;
+        dialog { box-sizing: border-box; border-radius: 12px; width: min(520px, calc(100% - 2rem)); max-height: 88dvh;
             overflow: auto; background: var(--backup-paper); color: var(--backup-ink);
             border: 2px solid var(--backup-line); box-shadow: 6px 6px 0 var(--backup-line);
             font: 1rem/1.5 var(--f-body, "Instrument Sans", "Trebuchet MS", sans-serif); padding: 0; }
         dialog::backdrop { background: rgb(15 10 20 / .68); }
-        header { display: flex; align-items: start; justify-content: space-between; gap: 1rem;
-            padding: 1rem 1.25rem; background: var(--backup-accent); border-bottom: 2px solid var(--backup-line); }
-        h2 { margin: 0; font: 800 clamp(1.35rem, 4vw, 1.9rem)/1.1 var(--backup-font); }
+        header { display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+            padding: 1rem 1.25rem; background: var(--backup-paper); border-bottom: 2px solid var(--backup-line); }
+        h2 { margin: 0; font: 800 clamp(1.1rem, 4vw, 1.4rem)/1.1 var(--backup-font); }
         .body { padding: 1rem 1.25rem; }
         .actions { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; }
-        button { min-height: 44px; padding: .45rem .8rem; border: 2px solid var(--backup-line);
+        button { border-radius: 7px; min-height: 44px; padding: .45rem .8rem; border: 2px solid var(--backup-line);
             background: var(--backup-paper); color: var(--backup-ink); box-shadow: 2px 2px 0 var(--backup-line);
             cursor: pointer; font: 700 .875rem/1.25 var(--backup-font); }
         button:hover:not(:disabled) { transform: translate(-1px, -1px); box-shadow: 3px 3px 0 var(--backup-line); }
@@ -58,7 +58,10 @@ function mountReadingImport(siteName) {
         button:disabled { opacity: .55; cursor: default; }
         .primary { background: var(--backup-accent); }
         input[hidden], button[hidden] { display: none; }
-        .status { margin: 1rem 0; }
+        .status { margin: .8rem 0; font-size: .88rem; } .status:empty { display:none; }
+        .actions > button { flex: 1; } .actions small { display:block; margin-top:.3rem; font:normal .76rem/1.35 sans-serif; }
+        .catalog > summary { padding:.8rem 0; font-weight:bold; } .entries > li > a:first-child { display:block; font-weight:bold; text-decoration:none; }
+        .entries > li > span { font-size:.82rem; } .entries details { margin:.25rem 0; }
         a { color: inherit; text-underline-offset: .2em; }
         summary { cursor: pointer; font: .875rem/1.5 var(--backup-font); }
         ul { margin: 0; padding-left: 1.25rem; }
@@ -91,12 +94,11 @@ function mountReadingImport(siteName) {
         for (const entry of entries) {
             const item = element(list, 'li');
             link(item, entry.url, entry.title);
-            if (entry.favorite) element(item, 'span', ' · Library' + (entry.categories.length ? ' · ' + entry.categories.join(', ') : ''));
+            if (entry.favorite) element(item, 'span', entry.categories.join(' / ') || 'Library');
             if (!entry.chapters.length) continue;
             const details = element(item, 'details');
             const history = entry.chapters.filter(chapter => chapter.lastRead).sort((a, b) => b.lastRead - a.lastRead);
             if (history.length) {
-                element(item, 'span', ' · ');
                 const chapter = history[0];
                 const resume = !chapter.read && chapter.page > 0 ? '#neobrutal-page=' + chapter.page : '';
                 link(item, chapter.url + resume, 'Continue reading');
@@ -121,7 +123,8 @@ function mountReadingImport(siteName) {
     const heading = element(dialog, 'header');
     element(heading, 'h2', standalone ? 'Library' : 'Reading backups').id = 'backup-heading';
     dialog.setAttribute('aria-labelledby', 'backup-heading');
-    const close = element(heading, 'button', 'Close');
+    const close = element(heading, 'button', '×');
+    close.setAttribute('aria-label', 'Close');
     const body = element(dialog, 'div');
     body.className = 'body';
     if (standalone) element(body, 'h3', 'Reading backups');
@@ -130,6 +133,8 @@ function mountReadingImport(siteName) {
     const choose = element(actions, 'button', 'Import backup');
     choose.className = 'primary';
     const download = element(actions, 'button', 'Export backup');
+    element(choose, 'small', '.tachibk or JSON');
+    element(download, 'small', 'Save site data as JSON');
     const input = element(actions, 'input');
     input.type = 'file';
     input.hidden = true;
@@ -140,7 +145,10 @@ function mountReadingImport(siteName) {
     status.setAttribute('role', 'status');
     const apply = element(actions, 'button', 'Import into this browser');
     apply.hidden = true;
-    const results = element(body, 'div');
+    const catalog = element(body, 'details');
+    catalog.className = 'catalog';
+    const summary = element(catalog, 'summary');
+    const results = element(catalog, 'div');
     let pending;
     let selection = 0;
 
@@ -149,7 +157,10 @@ function mountReadingImport(siteName) {
         apply.hidden = true;
         try {
             const entries = load();
-            status.textContent = entries.length ? 'Imported reading data on this site.' : 'Import a .tachibk or Neobrutal Scans backup to preview its contents.';
+            status.textContent = '';
+            catalog.hidden = !entries.length;
+            catalog.open = standalone;
+            summary.textContent = 'Imported titles (' + entries.length + ')';
             download.disabled = !entries.length && !nativeReadingImport.collect(siteName, location.origin, name => localStorage.getItem(name)).length;
             render(results, entries);
         } catch {
@@ -205,6 +216,9 @@ function mountReadingImport(siteName) {
             const { entries, other, unmatched, unmatchedChapters } = pending;
             status.textContent = `${entries.length} titles ready to merge. ${other} from other or unknown sources, ${unmatched} unmatched titles, ${unmatchedChapters} unmatched chapters. Only library and reading data can be imported.`;
             render(results, entries);
+            catalog.hidden = !entries.length;
+            catalog.open = false;
+            summary.textContent = 'Preview titles (' + entries.length + ')';
             apply.hidden = !entries.length;
         } catch (error) {
             if (current === selection && dialog.open) status.textContent = 'Could not open backup. ' + error.message;

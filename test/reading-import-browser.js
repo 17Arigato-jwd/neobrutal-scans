@@ -121,7 +121,7 @@ test('preview, cancellation, import, reload and saved-page links in all four use
                     };
                     try {
                         [...window.backupPanel.querySelectorAll('button')]
-                            .find(button => button.textContent === 'Export backup').click();
+                            .find(button => button.textContent.startsWith('Export backup')).click();
                         return file.text();
                     } finally {
                         URL.createObjectURL = create;
