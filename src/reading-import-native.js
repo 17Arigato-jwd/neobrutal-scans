@@ -65,7 +65,7 @@ const nativeReadingImport = (() => {
                 const chapterUrl = chapter ? new URL(chapter.url, origin).href : '';
                 if (chapter) history = mergeHistory(history, {
                     slug, series: entry.title, seriesUrl: url, chapterUrl, chapterLabel: chapter.name,
-                    cover: '', pct: 0, updatedAt: chapter.lastRead,
+                    cover: '', pct: chapter.pct || 0, updatedAt: chapter.lastRead,
                 }, 'slug', 30);
                 if (!entry.favorite) continue;
                 const names = entry.categories.length ? entry.categories : ['Plan to Read'];
@@ -81,6 +81,43 @@ const nativeReadingImport = (() => {
             if (history !== oldHistory) changes.set(historyKey, history);
         }
         return changes;
+    }
+
+    function collect(site, origin, get) {
+        if (site !== 'comix' && site !== 'mangaread') return [];
+        const comix = site === 'comix';
+        const library = JSON.parse((comix ? get('md-comix-lists') ?? get('nb-comix:lists') : get('md-library')) ?? 'null');
+        const history = JSON.parse((comix ? get('md-comix-history') ?? get('nb-comix:history') : get('md-history')) ?? '[]');
+        function localPath(value) {
+            if (typeof value !== 'string' || !value) return '';
+            let url;
+            try { url = new URL(value, origin); } catch { return ''; }
+            return url.origin === origin ? url.pathname.replace(/\/$/, '') + url.search : '';
+        }
+        const entries = new Map();
+        function series(url, title, addedAt) {
+            if (!url) return null;
+            if (!entries.has(url)) entries.set(url, { url, title, addedAt, favorite: false, categories: [], chapters: [] });
+            return entries.get(url);
+        }
+        const lists = comix ? (library?.lists ?? []).map(list => [list.name, list.items]) : Object.entries(library ?? {});
+        for (const [name, items] of lists) {
+            for (const item of items) {
+                const entry = series(localPath(comix ? item.path : item.url), item.title, item.addedAt);
+                if (!entry) continue;
+                entry.favorite = true;
+                entry.categories.push(name);
+            }
+        }
+        for (const item of history) {
+            const entry = series(localPath(comix ? item.seriesPath : item.seriesUrl), comix ? item.title : item.series, 0);
+            const url = localPath(comix ? item.url : item.chapterUrl);
+            if (!entry || !url) continue;
+            entry.chapters.push({ url, name: comix ? item.label : item.chapterLabel,
+                page: comix ? Math.max(0, (item.page || 1) - 1) : 0,
+                pct: comix ? 0 : item.pct, lastRead: item.updatedAt || 1 });
+        }
+        return [...entries.values()];
     }
 
     function save(storage, changes) {
@@ -102,5 +139,5 @@ const nativeReadingImport = (() => {
         }
     }
 
-    return { updates, save };
+    return { collect, updates, save };
 })();

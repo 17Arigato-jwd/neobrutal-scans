@@ -23,7 +23,9 @@
 // BEGIN GENERATED READING IMPORT
 (() => {
     'use strict';
-    const isImportPage = location.pathname === '/' || ('asurascans' === 'asurascans' &&
+    const hasNativeLibrary = 'asurascans' === 'comix' || 'asurascans' === 'mangaread';
+    const isImportPage = hasNativeLibrary || location.pathname === '/' ||
+        ('asurascans' === 'demonicscans' && location.pathname === '/bookmarks.php') || ('asurascans' === 'asurascans' &&
         /^\/(?:comics|browse(?:\/comics)?)\/?$/.test(location.pathname));
     if (typeof document.addEventListener !== 'function' || !location.hostname ||
         (!isImportPage && !location.hash?.startsWith('#neobrutal-page='))) return;
@@ -294,6 +296,7 @@
                         scanlator: chapter.scanlator || '', read: !!chapter.read, bookmark: !!chapter.bookmark,
                         page: chapter.page || 0, lastRead: visit?.lastRead || 0, duration: visit?.duration || 0,
                     };
+                    if (chapter.pct > 0) record.pct = chapter.pct;
                     byUrl.set(record.url, mergeChapter(byUrl.get(record.url), record));
                 }
                 const favorite = manga.favorite !== false;
@@ -309,10 +312,12 @@
         function mergeChapter(old, incoming) {
             if (!old) return incoming;
             const latest = incoming.lastRead > old.lastRead ? incoming : old;
-            return {
+            const merged = {
                 ...latest, read: old.read || incoming.read, bookmark: old.bookmark || incoming.bookmark,
                 page: Math.max(old.page, incoming.page),
             };
+            if (old.pct || incoming.pct) merged.pct = Math.max(old.pct || 0, incoming.pct || 0);
+            return merged;
         }
 
         function merge(existing, incoming) {
@@ -405,7 +410,7 @@
                     const chapterUrl = chapter ? new URL(chapter.url, origin).href : '';
                     if (chapter) history = mergeHistory(history, {
                         slug, series: entry.title, seriesUrl: url, chapterUrl, chapterLabel: chapter.name,
-                        cover: '', pct: 0, updatedAt: chapter.lastRead,
+                        cover: '', pct: chapter.pct || 0, updatedAt: chapter.lastRead,
                     }, 'slug', 30);
                     if (!entry.favorite) continue;
                     const names = entry.categories.length ? entry.categories : ['Plan to Read'];
@@ -421,6 +426,43 @@
                 if (history !== oldHistory) changes.set(historyKey, history);
             }
             return changes;
+        }
+
+        function collect(site, origin, get) {
+            if (site !== 'comix' && site !== 'mangaread') return [];
+            const comix = site === 'comix';
+            const library = JSON.parse((comix ? get('md-comix-lists') ?? get('nb-comix:lists') : get('md-library')) ?? 'null');
+            const history = JSON.parse((comix ? get('md-comix-history') ?? get('nb-comix:history') : get('md-history')) ?? '[]');
+            function localPath(value) {
+                if (typeof value !== 'string' || !value) return '';
+                let url;
+                try { url = new URL(value, origin); } catch { return ''; }
+                return url.origin === origin ? url.pathname.replace(/\/$/, '') + url.search : '';
+            }
+            const entries = new Map();
+            function series(url, title, addedAt) {
+                if (!url) return null;
+                if (!entries.has(url)) entries.set(url, { url, title, addedAt, favorite: false, categories: [], chapters: [] });
+                return entries.get(url);
+            }
+            const lists = comix ? (library?.lists ?? []).map(list => [list.name, list.items]) : Object.entries(library ?? {});
+            for (const [name, items] of lists) {
+                for (const item of items) {
+                    const entry = series(localPath(comix ? item.path : item.url), item.title, item.addedAt);
+                    if (!entry) continue;
+                    entry.favorite = true;
+                    entry.categories.push(name);
+                }
+            }
+            for (const item of history) {
+                const entry = series(localPath(comix ? item.seriesPath : item.seriesUrl), comix ? item.title : item.series, 0);
+                const url = localPath(comix ? item.url : item.chapterUrl);
+                if (!entry || !url) continue;
+                entry.chapters.push({ url, name: comix ? item.label : item.chapterLabel,
+                    page: comix ? Math.max(0, (item.page || 1) - 1) : 0,
+                    pct: comix ? 0 : item.pct, lastRead: item.updatedAt || 1 });
+            }
+            return [...entries.values()];
         }
 
         function save(storage, changes) {
@@ -442,7 +484,67 @@
             }
         }
 
-        return { updates, save };
+        return { collect, updates, save };
+    })();
+
+    'use strict';
+
+    const readingBackup = (() => {
+        const format = 'neobrutal-scans-reading';
+        const maxBytes = 16 * 1024 * 1024;
+
+        function plan(data, site, origin, links) {
+            if (data?.format !== format || data.version !== 1 || data.site !== site || !Array.isArray(data.entries)) {
+                throw new Error('Choose a Neobrutal Scans backup for this site.');
+            }
+            const categories = new Map();
+            const text = value => typeof value === 'string' ? value : '';
+            const number = value => Number.isSafeInteger(value) && value >= 0 ? value : 0;
+            const manga = data.entries.map(entry => {
+                if (!entry || !Array.isArray(entry.categories) || !Array.isArray(entry.chapters)) {
+                    throw new Error('This reading backup contains an invalid entry.');
+                }
+                const chapters = entry.chapters.filter(chapter => chapter && typeof chapter.url === 'string');
+                return {
+                    source: readingImport.sites[site].ids[0], url: text(entry.url), title: text(entry.title),
+                    favorite: entry.favorite === true, addedAt: number(entry.addedAt),
+                    categories: entry.categories.filter(name => typeof name === 'string' && name).map(name => {
+                        if (!categories.has(name)) categories.set(name, String(categories.size));
+                        return categories.get(name);
+                    }),
+                    chapters: chapters.map(chapter => ({
+                        url: chapter.url, name: text(chapter.name), scanlator: text(chapter.scanlator),
+                        pct: Number.isFinite(chapter.pct) ? Math.max(0, Math.min(100, chapter.pct)) : 0,
+                        read: chapter.read === true, bookmark: chapter.bookmark === true, page: number(chapter.page),
+                    })),
+                    history: chapters.filter(chapter => number(chapter.lastRead)).map(chapter => ({
+                        url: chapter.url, lastRead: number(chapter.lastRead), duration: number(chapter.duration),
+                    })),
+                };
+            });
+            return readingImport.preview({ manga, categories: [...categories].map(([name, order]) => ({ name, order })) }, site, origin, links);
+        }
+
+        async function read(file, site, origin, links) {
+            if (file.size > maxBytes) throw new Error('Choose a backup up to 16 MiB.');
+            const signature = new Uint8Array(await file.slice(0, 2).arrayBuffer());
+            if (signature[0] === 31 && signature[1] === 139) {
+                return readingImport.preview(await tachibk.read(file), site, origin, links);
+            }
+            return plan(JSON.parse(await file.text()), site, origin, links);
+        }
+
+        function create(site, entries, origin, get) {
+            const current = nativeReadingImport.collect(site, origin, get);
+            const data = { format, version: 1, site, entries: [...entries, ...current] };
+            const validated = plan(data, site, origin, []).entries;
+            const payload = JSON.stringify({ ...data, entries: readingImport.merge([], validated) });
+            const file = new Blob([payload], { type: 'application/json' });
+            if (file.size > maxBytes) throw new Error('The reading backup exceeds 16 MiB.');
+            return file;
+        }
+
+        return { read, create };
     })();
 
     'use strict';
@@ -484,19 +586,35 @@
         const shadow = host.attachShadow({ mode: 'closed' });
         const style = document.createElement('style');
         style.textContent = `
-            :host { all: initial; position: fixed; left: 12px; bottom: 12px; z-index: 2147483646; }
-            dialog { box-sizing: border-box; width: min(680px, calc(100vw - 24px)); max-height: 85dvh;
-                overflow: auto; background: #161616; color: #fff; border: 2px solid #e8d85c;
-                box-shadow: 5px 5px 0 #000; font: 16px/1.5 system-ui; padding: 18px; }
-            dialog::backdrop { background: #0009; }
-            button, input { font: inherit; }
-            button { border: 2px solid #131313; border-radius: 4px; padding: 5px 10px; cursor: pointer;
-                background: #e8d85c; color: #141414; margin: 3px; }
-            button:disabled { opacity: .6; cursor: default; }
-            a { color: #e8d85c; }
-            summary { cursor: pointer; }
-            h2 { margin: 0 0 12px; }
+            :host { --backup-paper: var(--card, #fffaf0); --backup-ink: var(--ink, #221b1e);
+                --backup-line: var(--bd, #221b1e); --backup-accent: var(--yellow, #e9bc52);
+                --backup-font: var(--f-mono, "Courier Prime", "Courier New", monospace); }
+            dialog { box-sizing: border-box; width: min(700px, calc(100% - 2rem)); max-height: 88dvh;
+                overflow: auto; background: var(--backup-paper); color: var(--backup-ink);
+                border: 2px solid var(--backup-line); box-shadow: 6px 6px 0 var(--backup-line);
+                font: 1rem/1.5 var(--f-body, "Instrument Sans", "Trebuchet MS", sans-serif); padding: 0; }
+            dialog::backdrop { background: rgb(15 10 20 / .68); }
+            header { display: flex; align-items: start; justify-content: space-between; gap: 1rem;
+                padding: 1rem 1.25rem; background: var(--backup-accent); border-bottom: 2px solid var(--backup-line); }
+            h2 { margin: 0; font: 800 clamp(1.35rem, 4vw, 1.9rem)/1.1 var(--backup-font); }
+            .body { padding: 1rem 1.25rem; }
+            .actions { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; }
+            button { min-height: 44px; padding: .45rem .8rem; border: 2px solid var(--backup-line);
+                background: var(--backup-paper); color: var(--backup-ink); box-shadow: 2px 2px 0 var(--backup-line);
+                cursor: pointer; font: 700 .875rem/1.25 var(--backup-font); }
+            button:hover:not(:disabled) { transform: translate(-1px, -1px); box-shadow: 3px 3px 0 var(--backup-line); }
+            button:focus-visible, a:focus-visible, summary:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+            button:disabled { opacity: .55; cursor: default; }
+            .primary { background: var(--backup-accent); }
+            input[hidden], button[hidden] { display: none; }
+            .status { margin: 1rem 0; }
+            a { color: inherit; text-underline-offset: .2em; }
+            summary { cursor: pointer; font: .875rem/1.5 var(--backup-font); }
+            ul { margin: 0; padding-left: 1.25rem; }
+            .entries { list-style: none; padding: 0; }
+            .entries > li { border-top: 1px solid currentColor; padding: .75rem 0; }
             li { overflow-wrap: anywhere; }
+            @media (prefers-reduced-motion: reduce) { button:hover:not(:disabled) { transform: none; } }
         `;
         shadow.append(style);
         function element(parent, tag, label) {
@@ -518,6 +636,7 @@
         function render(parent, entries) {
             parent.replaceChildren();
             const list = element(parent, 'ul');
+            list.className = 'entries';
             for (const entry of entries) {
                 const item = element(list, 'li');
                 link(item, entry.url, entry.title);
@@ -546,20 +665,31 @@
             }
         }
 
-        const open = element(shadow, 'button', 'Reading backups');
+        const standalone = siteName === 'asurascans' || siteName === 'demonicscans';
         const dialog = element(shadow, 'dialog');
-        element(dialog, 'h2', 'Reading backups').id = 'backup-heading';
+        const heading = element(dialog, 'header');
+        element(heading, 'h2', standalone ? 'Library' : 'Reading backups').id = 'backup-heading';
         dialog.setAttribute('aria-labelledby', 'backup-heading');
-        const close = element(dialog, 'button', 'Close');
-        const label = element(dialog, 'label', ' Choose a .tachibk backup ');
-        const input = element(label, 'input');
+        const close = element(heading, 'button', 'Close');
+        const body = element(dialog, 'div');
+        body.className = 'body';
+        if (standalone) element(body, 'h3', 'Reading backups');
+        const actions = element(body, 'div');
+        actions.className = 'actions';
+        const choose = element(actions, 'button', 'Import backup');
+        choose.className = 'primary';
+        const download = element(actions, 'button', 'Export backup');
+        const input = element(actions, 'input');
         input.type = 'file';
-        input.accept = '.tachibk,.gz,application/gzip,application/octet-stream';
-        const status = element(dialog, 'p');
+        input.hidden = true;
+        input.accept = '.tachibk,.gz,.json,application/json,application/gzip,application/octet-stream';
+        choose.addEventListener('click', () => input.click());
+        const status = element(body, 'p');
+        status.className = 'status';
         status.setAttribute('role', 'status');
-        const apply = element(dialog, 'button', 'Import into this browser');
+        const apply = element(actions, 'button', 'Import into this browser');
         apply.hidden = true;
-        const results = element(dialog, 'div');
+        const results = element(body, 'div');
         let pending;
         let selection = 0;
 
@@ -568,19 +698,40 @@
             apply.hidden = true;
             try {
                 const entries = load();
-                status.textContent = entries.length ? 'Imported reading data on this site' : 'Choose a backup to preview this site’s reading data.';
+                status.textContent = entries.length ? 'Imported reading data on this site.' : 'Import a .tachibk or Neobrutal Scans backup to preview its contents.';
+                download.disabled = !entries.length && !nativeReadingImport.collect(siteName, location.origin, name => localStorage.getItem(name)).length;
                 render(results, entries);
             } catch {
                 status.textContent = 'Could not read the saved reading data.';
             }
         }
-        open.addEventListener('click', () => {
+        function open() {
             selection += 1;
             input.value = '';
             showSaved();
-            dialog.showModal();
+            if (!dialog.open) dialog.showModal();
+        }
+        document.addEventListener('click', event => {
+            if (event.target.closest?.('[data-md-reading-backups]')) open();
+        });
+        download.addEventListener('click', () => {
+            try {
+                const file = readingBackup.create(siteName, load(), location.origin, name => localStorage.getItem(name));
+                const url = URL.createObjectURL(file);
+                const anchor = document.createElement('a');
+                anchor.href = url;
+                anchor.download = `neobrutal-${siteName}-${new Date().toISOString().slice(0, 10)}.json`;
+                anchor.click();
+                setTimeout(() => URL.revokeObjectURL(url), 1000);
+                status.textContent = 'Reading backup downloaded.';
+            } catch {
+                status.textContent = 'Could not export the saved reading data.';
+            }
         });
         close.addEventListener('click', () => dialog.close());
+        dialog.addEventListener('keydown', event => {
+            if (event.key === 'Escape') event.stopPropagation();
+        });
         dialog.addEventListener('close', () => {
             if (dialog.open) return;
             selection += 1;
@@ -595,11 +746,11 @@
             if (!file) return;
             status.textContent = 'Reading backup…';
             try {
-                const backup = await tachibk.read(file);
-                if (current !== selection || !dialog.open) return;
                 const pageLinks = siteName === 'asurascans'
                     ? [...document.querySelectorAll('a[href]')].map(anchor => anchor.href) : [];
-                pending = readingImport.preview(backup, siteName, location.origin, pageLinks);
+                const preview = await readingBackup.read(file, siteName, location.origin, pageLinks);
+                if (current !== selection || !dialog.open) return;
+                pending = preview;
                 const { entries, other, unmatched, unmatchedChapters } = pending;
                 status.textContent = `${entries.length} titles ready to merge. ${other} from other or unknown sources, ${unmatched} unmatched titles, ${unmatchedChapters} unmatched chapters. Only library and reading data can be imported.`;
                 render(results, entries);
@@ -624,12 +775,21 @@
             }
         });
         document.body.append(host);
+        if (standalone) {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.dataset.mdReadingBackups = '';
+            button.textContent = 'Library';
+            button.style.cssText = 'font: 700 .875rem var(--f-mono, monospace); min-height:44px; padding:0 .8rem; border:2px solid var(--bd,#222); color:var(--ink,#222); background:var(--card,#fffaf0); box-shadow:2px 2px 0 var(--bd,#222); cursor:pointer;';
+            const slot = document.querySelector('#bookmarks-container, header, nav, main') || document.body;
+            slot.prepend(button);
+        }
     }
 
     const mount = () => {
         if (window.top !== window.self || !document.body) return;
         if (isImportPage) mountReadingImport('asurascans');
-        else resumeImportedPage('asurascans');
+        if (location.hash?.startsWith('#neobrutal-page=')) resumeImportedPage('asurascans');
     };
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount, { once: true });
     else mount();

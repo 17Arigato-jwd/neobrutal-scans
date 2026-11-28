@@ -37,19 +37,35 @@ function mountReadingImport(siteName) {
     const shadow = host.attachShadow({ mode: 'closed' });
     const style = document.createElement('style');
     style.textContent = `
-        :host { all: initial; position: fixed; left: 12px; bottom: 12px; z-index: 2147483646; }
-        dialog { box-sizing: border-box; width: min(680px, calc(100vw - 24px)); max-height: 85dvh;
-            overflow: auto; background: #161616; color: #fff; border: 2px solid #e8d85c;
-            box-shadow: 5px 5px 0 #000; font: 16px/1.5 system-ui; padding: 18px; }
-        dialog::backdrop { background: #0009; }
-        button, input { font: inherit; }
-        button { border: 2px solid #131313; border-radius: 4px; padding: 5px 10px; cursor: pointer;
-            background: #e8d85c; color: #141414; margin: 3px; }
-        button:disabled { opacity: .6; cursor: default; }
-        a { color: #e8d85c; }
-        summary { cursor: pointer; }
-        h2 { margin: 0 0 12px; }
+        :host { --backup-paper: var(--card, #fffaf0); --backup-ink: var(--ink, #221b1e);
+            --backup-line: var(--bd, #221b1e); --backup-accent: var(--yellow, #e9bc52);
+            --backup-font: var(--f-mono, "Courier Prime", "Courier New", monospace); }
+        dialog { box-sizing: border-box; width: min(700px, calc(100% - 2rem)); max-height: 88dvh;
+            overflow: auto; background: var(--backup-paper); color: var(--backup-ink);
+            border: 2px solid var(--backup-line); box-shadow: 6px 6px 0 var(--backup-line);
+            font: 1rem/1.5 var(--f-body, "Instrument Sans", "Trebuchet MS", sans-serif); padding: 0; }
+        dialog::backdrop { background: rgb(15 10 20 / .68); }
+        header { display: flex; align-items: start; justify-content: space-between; gap: 1rem;
+            padding: 1rem 1.25rem; background: var(--backup-accent); border-bottom: 2px solid var(--backup-line); }
+        h2 { margin: 0; font: 800 clamp(1.35rem, 4vw, 1.9rem)/1.1 var(--backup-font); }
+        .body { padding: 1rem 1.25rem; }
+        .actions { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; }
+        button { min-height: 44px; padding: .45rem .8rem; border: 2px solid var(--backup-line);
+            background: var(--backup-paper); color: var(--backup-ink); box-shadow: 2px 2px 0 var(--backup-line);
+            cursor: pointer; font: 700 .875rem/1.25 var(--backup-font); }
+        button:hover:not(:disabled) { transform: translate(-1px, -1px); box-shadow: 3px 3px 0 var(--backup-line); }
+        button:focus-visible, a:focus-visible, summary:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+        button:disabled { opacity: .55; cursor: default; }
+        .primary { background: var(--backup-accent); }
+        input[hidden], button[hidden] { display: none; }
+        .status { margin: 1rem 0; }
+        a { color: inherit; text-underline-offset: .2em; }
+        summary { cursor: pointer; font: .875rem/1.5 var(--backup-font); }
+        ul { margin: 0; padding-left: 1.25rem; }
+        .entries { list-style: none; padding: 0; }
+        .entries > li { border-top: 1px solid currentColor; padding: .75rem 0; }
         li { overflow-wrap: anywhere; }
+        @media (prefers-reduced-motion: reduce) { button:hover:not(:disabled) { transform: none; } }
     `;
     shadow.append(style);
     function element(parent, tag, label) {
@@ -71,6 +87,7 @@ function mountReadingImport(siteName) {
     function render(parent, entries) {
         parent.replaceChildren();
         const list = element(parent, 'ul');
+        list.className = 'entries';
         for (const entry of entries) {
             const item = element(list, 'li');
             link(item, entry.url, entry.title);
@@ -99,20 +116,31 @@ function mountReadingImport(siteName) {
         }
     }
 
-    const open = element(shadow, 'button', 'Reading backups');
+    const standalone = siteName === 'asurascans' || siteName === 'demonicscans';
     const dialog = element(shadow, 'dialog');
-    element(dialog, 'h2', 'Reading backups').id = 'backup-heading';
+    const heading = element(dialog, 'header');
+    element(heading, 'h2', standalone ? 'Library' : 'Reading backups').id = 'backup-heading';
     dialog.setAttribute('aria-labelledby', 'backup-heading');
-    const close = element(dialog, 'button', 'Close');
-    const label = element(dialog, 'label', ' Choose a .tachibk backup ');
-    const input = element(label, 'input');
+    const close = element(heading, 'button', 'Close');
+    const body = element(dialog, 'div');
+    body.className = 'body';
+    if (standalone) element(body, 'h3', 'Reading backups');
+    const actions = element(body, 'div');
+    actions.className = 'actions';
+    const choose = element(actions, 'button', 'Import backup');
+    choose.className = 'primary';
+    const download = element(actions, 'button', 'Export backup');
+    const input = element(actions, 'input');
     input.type = 'file';
-    input.accept = '.tachibk,.gz,application/gzip,application/octet-stream';
-    const status = element(dialog, 'p');
+    input.hidden = true;
+    input.accept = '.tachibk,.gz,.json,application/json,application/gzip,application/octet-stream';
+    choose.addEventListener('click', () => input.click());
+    const status = element(body, 'p');
+    status.className = 'status';
     status.setAttribute('role', 'status');
-    const apply = element(dialog, 'button', 'Import into this browser');
+    const apply = element(actions, 'button', 'Import into this browser');
     apply.hidden = true;
-    const results = element(dialog, 'div');
+    const results = element(body, 'div');
     let pending;
     let selection = 0;
 
@@ -121,19 +149,40 @@ function mountReadingImport(siteName) {
         apply.hidden = true;
         try {
             const entries = load();
-            status.textContent = entries.length ? 'Imported reading data on this site' : 'Choose a backup to preview this site’s reading data.';
+            status.textContent = entries.length ? 'Imported reading data on this site.' : 'Import a .tachibk or Neobrutal Scans backup to preview its contents.';
+            download.disabled = !entries.length && !nativeReadingImport.collect(siteName, location.origin, name => localStorage.getItem(name)).length;
             render(results, entries);
         } catch {
             status.textContent = 'Could not read the saved reading data.';
         }
     }
-    open.addEventListener('click', () => {
+    function open() {
         selection += 1;
         input.value = '';
         showSaved();
-        dialog.showModal();
+        if (!dialog.open) dialog.showModal();
+    }
+    document.addEventListener('click', event => {
+        if (event.target.closest?.('[data-md-reading-backups]')) open();
+    });
+    download.addEventListener('click', () => {
+        try {
+            const file = readingBackup.create(siteName, load(), location.origin, name => localStorage.getItem(name));
+            const url = URL.createObjectURL(file);
+            const anchor = document.createElement('a');
+            anchor.href = url;
+            anchor.download = `neobrutal-${siteName}-${new Date().toISOString().slice(0, 10)}.json`;
+            anchor.click();
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+            status.textContent = 'Reading backup downloaded.';
+        } catch {
+            status.textContent = 'Could not export the saved reading data.';
+        }
     });
     close.addEventListener('click', () => dialog.close());
+    dialog.addEventListener('keydown', event => {
+        if (event.key === 'Escape') event.stopPropagation();
+    });
     dialog.addEventListener('close', () => {
         if (dialog.open) return;
         selection += 1;
@@ -148,11 +197,11 @@ function mountReadingImport(siteName) {
         if (!file) return;
         status.textContent = 'Reading backup…';
         try {
-            const backup = await tachibk.read(file);
-            if (current !== selection || !dialog.open) return;
             const pageLinks = siteName === 'asurascans'
                 ? [...document.querySelectorAll('a[href]')].map(anchor => anchor.href) : [];
-            pending = readingImport.preview(backup, siteName, location.origin, pageLinks);
+            const preview = await readingBackup.read(file, siteName, location.origin, pageLinks);
+            if (current !== selection || !dialog.open) return;
+            pending = preview;
             const { entries, other, unmatched, unmatchedChapters } = pending;
             status.textContent = `${entries.length} titles ready to merge. ${other} from other or unknown sources, ${unmatched} unmatched titles, ${unmatchedChapters} unmatched chapters. Only library and reading data can be imported.`;
             render(results, entries);
@@ -177,4 +226,13 @@ function mountReadingImport(siteName) {
         }
     });
     document.body.append(host);
+    if (standalone) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.dataset.mdReadingBackups = '';
+        button.textContent = 'Library';
+        button.style.cssText = 'font: 700 .875rem var(--f-mono, monospace); min-height:44px; padding:0 .8rem; border:2px solid var(--bd,#222); color:var(--ink,#222); background:var(--card,#fffaf0); box-shadow:2px 2px 0 var(--bd,#222); cursor:pointer;';
+        const slot = document.querySelector('#bookmarks-container, header, nav, main') || document.body;
+        slot.prepend(button);
+    }
 }

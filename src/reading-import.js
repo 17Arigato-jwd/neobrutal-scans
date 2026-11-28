@@ -142,6 +142,7 @@ const readingImport = (() => {
                     scanlator: chapter.scanlator || '', read: !!chapter.read, bookmark: !!chapter.bookmark,
                     page: chapter.page || 0, lastRead: visit?.lastRead || 0, duration: visit?.duration || 0,
                 };
+                if (chapter.pct > 0) record.pct = chapter.pct;
                 byUrl.set(record.url, mergeChapter(byUrl.get(record.url), record));
             }
             const favorite = manga.favorite !== false;
@@ -157,10 +158,12 @@ const readingImport = (() => {
     function mergeChapter(old, incoming) {
         if (!old) return incoming;
         const latest = incoming.lastRead > old.lastRead ? incoming : old;
-        return {
+        const merged = {
             ...latest, read: old.read || incoming.read, bookmark: old.bookmark || incoming.bookmark,
             page: Math.max(old.page, incoming.page),
         };
+        if (old.pct || incoming.pct) merged.pct = Math.max(old.pct || 0, incoming.pct || 0);
+        return merged;
     }
 
     function merge(existing, incoming) {

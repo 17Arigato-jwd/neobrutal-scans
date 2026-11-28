@@ -1,0 +1,59 @@
+'use strict';
+
+const readingBackup = (() => {
+    const format = 'neobrutal-scans-reading';
+    const maxBytes = 16 * 1024 * 1024;
+
+    function plan(data, site, origin, links) {
+        if (data?.format !== format || data.version !== 1 || data.site !== site || !Array.isArray(data.entries)) {
+            throw new Error('Choose a Neobrutal Scans backup for this site.');
+        }
+        const categories = new Map();
+        const text = value => typeof value === 'string' ? value : '';
+        const number = value => Number.isSafeInteger(value) && value >= 0 ? value : 0;
+        const manga = data.entries.map(entry => {
+            if (!entry || !Array.isArray(entry.categories) || !Array.isArray(entry.chapters)) {
+                throw new Error('This reading backup contains an invalid entry.');
+            }
+            const chapters = entry.chapters.filter(chapter => chapter && typeof chapter.url === 'string');
+            return {
+                source: readingImport.sites[site].ids[0], url: text(entry.url), title: text(entry.title),
+                favorite: entry.favorite === true, addedAt: number(entry.addedAt),
+                categories: entry.categories.filter(name => typeof name === 'string' && name).map(name => {
+                    if (!categories.has(name)) categories.set(name, String(categories.size));
+                    return categories.get(name);
+                }),
+                chapters: chapters.map(chapter => ({
+                    url: chapter.url, name: text(chapter.name), scanlator: text(chapter.scanlator),
+                    pct: Number.isFinite(chapter.pct) ? Math.max(0, Math.min(100, chapter.pct)) : 0,
+                    read: chapter.read === true, bookmark: chapter.bookmark === true, page: number(chapter.page),
+                })),
+                history: chapters.filter(chapter => number(chapter.lastRead)).map(chapter => ({
+                    url: chapter.url, lastRead: number(chapter.lastRead), duration: number(chapter.duration),
+                })),
+            };
+        });
+        return readingImport.preview({ manga, categories: [...categories].map(([name, order]) => ({ name, order })) }, site, origin, links);
+    }
+
+    async function read(file, site, origin, links) {
+        if (file.size > maxBytes) throw new Error('Choose a backup up to 16 MiB.');
+        const signature = new Uint8Array(await file.slice(0, 2).arrayBuffer());
+        if (signature[0] === 31 && signature[1] === 139) {
+            return readingImport.preview(await tachibk.read(file), site, origin, links);
+        }
+        return plan(JSON.parse(await file.text()), site, origin, links);
+    }
+
+    function create(site, entries, origin, get) {
+        const current = nativeReadingImport.collect(site, origin, get);
+        const data = { format, version: 1, site, entries: [...entries, ...current] };
+        const validated = plan(data, site, origin, []).entries;
+        const payload = JSON.stringify({ ...data, entries: readingImport.merge([], validated) });
+        const file = new Blob([payload], { type: 'application/json' });
+        if (file.size > maxBytes) throw new Error('The reading backup exceeds 16 MiB.');
+        return file;
+    }
+
+    return { read, create };
+})();
