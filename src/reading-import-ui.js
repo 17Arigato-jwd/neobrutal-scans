@@ -68,6 +68,18 @@ function mountReadingImport(siteName) {
         .entries { list-style: none; padding: 0; }
         .entries > li { border-top: 1px solid currentColor; padding: .75rem 0; }
         li { overflow-wrap: anywhere; }
+        [hidden] { display:none !important; }
+        .frame { color:var(--backup-ink); background:var(--backup-paper); font:1rem/1.45 var(--f-body,sans-serif); }
+        .books .entries { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(13rem,100%),1fr)); gap:.75rem; }
+        .books .entries > li { border:2px solid var(--backup-line); padding:.8rem; border-radius:8px; }
+        .books img { width:100%; aspect-ratio:3/4; object-fit:cover; display:block; margin-bottom:.5rem; }
+        .books li:has(details[open]) { grid-column:1/-1; }
+        .frame header { gap:.6rem; } .frame h2 { flex:1; }
+        .action-row, footer { display:flex; align-items:center; justify-content:space-between; gap:.75rem; padding:1rem 0; }
+        .action-row + .action-row { border-top:1px solid color-mix(in srgb,currentColor 25%,transparent); }
+        .action-row small { display:block; font-size:.8rem; margin-top:.2rem; }
+        footer { justify-content:flex-end; } select { margin:.75rem; max-width:90%; }
+        :host([data-md-library-page]) { display:block; max-width:62rem; margin:3vw auto; }
         @media (prefers-reduced-motion: reduce) { button:hover:not(:disabled) { transform: none; } }
     `;
     shadow.append(style);
@@ -93,7 +105,14 @@ function mountReadingImport(siteName) {
         list.className = 'entries';
         for (const entry of entries) {
             const item = element(list, 'li');
-            link(item, entry.url, entry.title);
+            const titleLink = link(item, entry.url, entry.title);
+            if (parent === books && entry.cover && /^https?:/i.test(entry.cover)) {
+                const cover = document.createElement('img');
+                cover.src = entry.cover;
+                cover.alt = '';
+                cover.loading = 'lazy';
+                titleLink.prepend(cover);
+            }
             if (entry.favorite) element(item, 'span', entry.categories.join(' / ') || 'Library');
             if (!entry.chapters.length) continue;
             const details = element(item, 'details');
@@ -105,7 +124,9 @@ function mountReadingImport(siteName) {
             }
             element(details, 'summary', entry.chapters.length + ' chapters with reading data');
             const chapters = element(details, 'ul');
-            for (const chapter of entry.chapters) {
+            details.addEventListener('toggle', () => {
+                if (!details.open || chapters.childElementCount) return;
+                for (const chapter of entry.chapters) {
                 const row = element(chapters, 'li');
                 link(row, chapter.url, chapter.name);
                 const metadata = [
@@ -113,28 +134,42 @@ function mountReadingImport(siteName) {
                     chapter.page > 0 && 'Backup page index ' + chapter.page,
                     chapter.lastRead > 0 && new Date(chapter.lastRead).toLocaleString(),
                 ].filter(Boolean);
-                if (metadata.length) element(row, 'span', ' · ' + metadata.join(' · '));
-            }
+                    if (metadata.length) element(row, 'span', ' · ' + metadata.join(' · '));
+                }
+            });
         }
     }
 
     const standalone = siteName === 'asurascans' || siteName === 'demonicscans';
-    const dialog = element(shadow, 'dialog');
+    const asuraPage = siteName === 'asurascans' && new URLSearchParams(location.search).has('neobrutal-library');
+    const dialog = element(shadow, standalone && !asuraPage ? 'dialog' : 'section');
+    dialog.className = 'frame';
     const heading = element(dialog, 'header');
-    element(heading, 'h2', standalone ? 'Library' : 'Reading backups').id = 'backup-heading';
-    dialog.setAttribute('aria-labelledby', 'backup-heading');
+    const back = element(heading, 'button', '← Library');
+    const title = element(heading, 'h2', 'Library');
+    title.id = 'backup-heading';
+    dialog.setAttribute('aria-labelledby', title.id);
     const close = element(heading, 'button', '×');
-    close.setAttribute('aria-label', 'Close');
+    close.setAttribute('aria-label', 'Close library');
     const body = element(dialog, 'div');
     body.className = 'body';
-    if (standalone) element(body, 'h3', 'Reading backups');
+    const shelf = element(body, 'div');
+    const backups = element(shelf, 'button', 'Backups');
+    const filter = element(shelf, 'select');
+    filter.setAttribute('aria-label', 'Reading list');
+    const books = element(shelf, 'div');
+    books.className = 'books';
     const actions = element(body, 'div');
-    actions.className = 'actions';
-    const choose = element(actions, 'button', 'Import backup');
-    choose.className = 'primary';
-    const download = element(actions, 'button', 'Export backup');
-    element(choose, 'small', '.tachibk or JSON');
-    element(download, 'small', 'Save site data as JSON');
+    function actionRow(label, hint, action) {
+        const row = element(actions, 'div');
+        row.className = 'action-row';
+        const copy = element(row, 'div');
+        element(copy, 'strong', label);
+        element(copy, 'small', hint);
+        return element(row, 'button', action);
+    }
+    const choose = actionRow('Import a backup', '.tachibk or Neobrutal Scans JSON', 'Choose file');
+    const download = actionRow('Export this site’s data', 'Library and reading progress · JSON', 'Download JSON');
     const input = element(actions, 'input');
     input.type = 'file';
     input.hidden = true;
@@ -143,7 +178,10 @@ function mountReadingImport(siteName) {
     const status = element(body, 'p');
     status.className = 'status';
     status.setAttribute('role', 'status');
-    const apply = element(actions, 'button', 'Import into this browser');
+    const footer = element(body, 'footer');
+    const cancel = element(footer, 'button', 'Cancel');
+    const apply = element(footer, 'button');
+    apply.className = 'primary';
     apply.hidden = true;
     const catalog = element(body, 'details');
     catalog.className = 'catalog';
@@ -152,29 +190,72 @@ function mountReadingImport(siteName) {
     let pending;
     let selection = 0;
 
-    function showSaved() {
+    body.append(footer);
+    let panel, trigger, contents, active = false;
+    const names = { asurascans: 'Asura', demonicscans: 'Demonic', mangaread: 'MangaRead', comix: 'Comix' };
+    function view(mode) {
         pending = null;
-        apply.hidden = true;
-        try {
-            const entries = load();
-            status.textContent = '';
-            catalog.hidden = !entries.length;
-            catalog.open = standalone;
-            summary.textContent = 'Imported titles (' + entries.length + ')';
-            download.disabled = !entries.length && !nativeReadingImport.collect(siteName, location.origin, name => localStorage.getItem(name)).length;
-            render(results, entries);
-        } catch {
-            status.textContent = 'Could not read the saved reading data.';
+        shelf.hidden = mode !== 'library';
+        actions.hidden = mode !== 'backup';
+        footer.hidden = mode !== 'review';
+        catalog.hidden = true;
+        back.hidden = mode === 'library';
+        close.hidden = asuraPage;
+        title.textContent = {library:'Library', backup:'Reading backups', review:'Review import'}[mode];
+        status.textContent = '';
+    }
+    function showSaved() {
+        view('backup');
+        download.disabled = !load().length && !nativeReadingImport.collect(siteName, location.origin, name => localStorage.getItem(name)).length;
+        choose.focus();
+    }
+    function drawBooks() {
+        const entries = load();
+        const selected = filter.value;
+        filter.replaceChildren();
+        for (const name of new Set(['All titles', ...entries.flatMap(item => item.categories)])) element(filter, 'option', name);
+        if ([...filter.options].some(option => option.value === selected)) filter.value = selected;
+        const filtered = entries.filter(item => filter.selectedIndex === 0 || item.categories.includes(filter.value));
+        render(books, filtered);
+        if (!filtered.length) element(books, 'p', 'Save a series or import a backup to start your library.');
+    }
+    function showLibrary(message = '') {
+        ++selection;
+        if (standalone) {
+            view('library');
+            drawBooks();
+            status.textContent = message;
+            backups.focus();
+        } else if (panel) {
+            const current = panel;
+            current.replaceChildren(contents);
+            if (message) current.dispatchEvent(new CustomEvent('reading-library-updated', { detail: message }));
+            current.querySelector('[data-md-reading-backups]')?.focus();
+            panel = null;
+            active = false;
         }
     }
-    function open() {
-        selection += 1;
-        input.value = '';
-        showSaved();
-        if (!dialog.open) dialog.showModal();
+    function openShelf() {
+        active = true;
+        if (dialog instanceof HTMLDialogElement && !dialog.open) dialog.showModal();
+        showLibrary();
     }
+    filter.addEventListener('change', drawBooks);
+    backups.addEventListener('click', showSaved);
+    back.addEventListener('click', () => showLibrary());
+    cancel.addEventListener('click', showSaved);
     document.addEventListener('click', event => {
-        if (event.target.closest?.('[data-md-reading-backups]')) open();
+        const launch = event.target.closest?.('[data-md-reading-backups]');
+        if (!launch) return;
+        ++selection;
+        trigger = launch;
+        panel = trigger.closest('[role=dialog]');
+        if (!panel) return;
+        contents = document.createDocumentFragment();
+        contents.append(...panel.childNodes);
+        panel.append(host);
+        active = true;
+        showSaved();
     });
     download.addEventListener('click', () => {
         try {
@@ -190,12 +271,16 @@ function mountReadingImport(siteName) {
             status.textContent = 'Could not export the saved reading data.';
         }
     });
-    close.addEventListener('click', () => dialog.close());
+    close.addEventListener('click', () => {
+        if (standalone) dialog.close();
+        else { const current = panel; showLibrary(); current.querySelector('.md-modal-close')?.click(); }
+    });
     dialog.addEventListener('keydown', event => {
         if (event.key === 'Escape') event.stopPropagation();
     });
     dialog.addEventListener('close', () => {
         if (dialog.open) return;
+        active = false;
         selection += 1;
         input.value = '';
         pending = null;
@@ -211,17 +296,22 @@ function mountReadingImport(siteName) {
             const pageLinks = siteName === 'asurascans'
                 ? [...document.querySelectorAll('a[href]')].map(anchor => anchor.href) : [];
             const preview = await readingBackup.read(file, siteName, location.origin, pageLinks);
-            if (current !== selection || !dialog.open) return;
+            if (current !== selection || !active || !host.isConnected) return;
+            view('review');
             pending = preview;
             const { entries, other, unmatched, unmatchedChapters } = pending;
-            status.textContent = `${entries.length} titles ready to merge. ${other} from other or unknown sources, ${unmatched} unmatched titles, ${unmatchedChapters} unmatched chapters. Only library and reading data can be imported.`;
+            const count = entries.length + (entries.length === 1 ? ' title' : ' titles');
+            title.textContent = count + ' ready for ' + names[siteName];
+            apply.textContent = 'Import ' + count;
+            status.textContent = [other && other + ' from other or unknown sources skipped',
+                unmatched && unmatched + ' unmatched titles', unmatchedChapters && unmatchedChapters + ' unmatched chapters'].filter(Boolean).join(' · ');
             render(results, entries);
             catalog.hidden = !entries.length;
             catalog.open = false;
             summary.textContent = 'Preview titles (' + entries.length + ')';
             apply.hidden = !entries.length;
         } catch (error) {
-            if (current === selection && dialog.open) status.textContent = 'Could not open backup. ' + error.message;
+            if (current === selection && active) status.textContent = 'Could not open backup. ' + error.message;
         }
     });
     apply.addEventListener('click', () => {
@@ -232,21 +322,22 @@ function mountReadingImport(siteName) {
                 name => localStorage.getItem(name));
             changes.set(key, entries);
             nativeReadingImport.save(localStorage, changes);
-            showSaved();
-            status.textContent = `Import complete. ${entries.length} titles stored on this site.` +
-                (changes.size > 1 ? ' Reload this page to see the updated library and Continue Reading.' : '');
+            showLibrary('Import complete.');
         } catch {
             status.textContent = 'Could not save the import. The previous reading data is intact.';
         }
     });
-    document.body.append(host);
     if (standalone) {
-        const button = document.createElement('button');
-        button.type = 'button';
-        button.dataset.mdReadingBackups = '';
-        button.textContent = 'Library';
-        button.style.cssText = 'font: 700 .875rem var(--f-mono, monospace); min-height:44px; padding:0 .8rem; border:2px solid var(--bd,#222); color:var(--ink,#222); background:var(--card,#fffaf0); box-shadow:2px 2px 0 var(--bd,#222); cursor:pointer;';
-        const slot = document.querySelector('#bookmarks-container, header, nav, main') || document.body;
-        slot.prepend(button);
+        document.body.append(host);
+        mountLocalBookshelf(siteName, load, records => localStorage.setItem(key, JSON.stringify(records)), openShelf);
+        if (asuraPage) {
+            document.title = 'Library · Asura Scans';
+            const pageStyle = document.createElement('style');
+            host.dataset.mdLibraryPage = '';
+            pageStyle.textContent = 'body > :not([data-md-library-page]) { display:none!important }';
+            document.head.append(pageStyle);
+            element(heading, 'a', 'Asura home').href = '/';
+            openShelf();
+        }
     }
 }
