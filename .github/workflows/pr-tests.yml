@@ -19,3 +19,5 @@ jobs:
           node-version: '24'
       - run: npm ci
       - run: npm test
+      - name: Test reading backup import in Chrome
+        run: CHROME_BIN="$(command -v google-chrome)" node --test test/reading-import-browser.js
