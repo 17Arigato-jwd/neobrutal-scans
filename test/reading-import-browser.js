@@ -90,6 +90,20 @@ test('preview, cancellation, import, reload and saved-page links in all four use
                 await page.evaluate(() => [...window.backupPanel.querySelectorAll('button')]
                     .find(button => button.textContent === 'Import into this browser').click());
                 assert.match(await status(), /Import complete/);
+                if (site === 'comix' || site === 'mangaread') {
+                    const comix = site === 'comix';
+                    const key = comix ? 'md-comix-history' : 'md-history';
+                    const libraryKey = comix ? 'md-comix-lists' : 'md-library';
+                    const data = await page.evaluate(([history, library]) => ({
+                        history: JSON.parse(localStorage.getItem(history)),
+                        library: JSON.parse(localStorage.getItem(library)),
+                    }), [key, libraryKey]);
+                    const saved = comix
+                        ? data.library.lists.find(list => list.id === 'plan').items[0]
+                        : data.library['Plan to Read'][0];
+                    assert.equal(saved.title, 'Sample');
+                    assert.equal(new URL(data.history[0].url ?? data.history[0].chapterUrl, 'https://' + host).pathname, chapter);
+                }
                 await page.reload();
                 await page.addScriptTag({ content: script });
                 await open();
