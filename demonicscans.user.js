@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         DemonicScans Neobrutalism + De-bloat
 // @namespace    https://github.com/17Arigato-jwd/neobrutal-scans
-// @version      2026-11-29.11
+// @version      2026-11-29.13
 // @description  Neobrutalist skin for DemonicScans (comic + novel sides): removes ads/popups/account UI/community links, comic<->novel switch, novel reader formatting, adds reader tools (zoom, background, .cbz download) and multi-chapter select + zip download.
 // @author       17Arigato-jwd
 // @homepageURL  https://github.com/17Arigato-jwd/neobrutal-scans
@@ -2945,16 +2945,7 @@
             height: auto !important;
             display: block !important;
         }
-        html[data-md-page="translations"] .big-fat-titles::after {
-            content: "";
-            display: block;
-            width: 64px;
-            height: 6px;
-            margin: 10px auto 0;
-            background: var(--yellow);
-            border: var(--bw) solid var(--bd);
-            border-radius: 4px;
-        }
+        html[data-md-page="translations"] .big-fat-titles::after { display: none !important; content: none !important; }
         html[data-md-page="translations"] .main-width > .pagination:first-of-type {
             margin: 12px auto 20px !important;
         }
@@ -3020,6 +3011,36 @@
             aspect-ratio: 2 / 3 !important;
             object-fit: cover !important;
             flex: 0 0 100px !important;
+        }
+        html[data-md-page="translations"] .updates-element .thumb,
+        html[data-md-page="translations"] .updates-element .thumb img,
+        html[data-md-page="translations"] [data-mdc="grid"] .thumb,
+        html[data-md-page="translations"] [data-mdc="grid"] .thumb img {
+            width: 100% !important;
+            height: auto !important;
+            aspect-ratio: 2 / 3 !important;
+            object-fit: cover !important;
+            flex: 0 0 auto !important;
+            border-radius: 8px !important;
+        }
+        html[data-md-page="translations"] [data-mdc="grid"] [data-md="row"] {
+            padding: 3px 6px !important;
+            gap: 4px !important;
+        }
+        html[data-md-page="translations"] [data-mdc="grid"] [data-md="row"] > :first-child {
+            flex: 0 0 auto !important;
+            overflow: visible !important;
+            font: 800 11px/1.2 'JetBrains Mono', monospace !important;
+            font-variant-numeric: tabular-nums !important;
+            letter-spacing: -0.02em !important;
+        }
+        html[data-md-page="translations"] [data-mdc="grid"] [data-md="row"] [data-mdd],
+        html[data-md-page="translations"] [data-mdc="grid"] [data-md="row"] > :last-child {
+            flex: 0 1 auto !important;
+            min-width: 0 !important;
+            font-size: 10px !important;
+            padding: 1px 5px !important;
+            font-variant-numeric: tabular-nums !important;
         }
         .updates-element-info {
             display: flex !important;
@@ -4057,6 +4078,8 @@
             padding: 0 !important;
             width: 100% !important;
             max-width: var(--col) !important;
+            background: transparent !important;
+            background-image: none !important;
         }
         .pagination ul {
             display: flex !important;
@@ -4658,6 +4681,86 @@
             border-radius: 8px; font: 700 13px 'DM Sans', sans-serif; opacity: 0; pointer-events: none; transition: opacity .2s;
         }
         #md-toast.show { opacity: 1; }
+
+        /* Document-Start Frosted-Blur Loading Curtain (#md-loader) — MangaDemon Crest Edition */
+        #md-loader {
+            position: fixed !important; inset: 0 !important; z-index: 2147483640 !important;
+            display: flex !important; align-items: center !important; justify-content: center !important;
+            padding: 20px !important; box-sizing: border-box !important;
+            background:
+                radial-gradient(ellipse 55% 45% at 50% 48%, color-mix(in srgb, var(--yellow, #5a3fc2) 22%, transparent), transparent 72%),
+                color-mix(in srgb, var(--page-bg, #150f26) 66%, transparent) !important;
+            backdrop-filter: blur(18px) saturate(1.15) !important;
+            -webkit-backdrop-filter: blur(18px) saturate(1.15) !important;
+            transition: opacity .26s ease !important;
+            pointer-events: all !important;
+        }
+        html[data-md-mode="novels"] #md-loader {
+            background:
+                radial-gradient(ellipse 55% 45% at 50% 48%, color-mix(in srgb, var(--lime, #238c7c) 22%, transparent), transparent 72%),
+                color-mix(in srgb, var(--page-bg, #0f1523) 68%, transparent) !important;
+        }
+        #md-loader.is-done { opacity: 0 !important; pointer-events: none !important; }
+        #md-loader .md-ld-card {
+            display: flex; align-items: center; gap: 14px;
+            padding: 14px 20px 14px 16px;
+            background: var(--card, #241b3d); color: var(--ink, #ece8ff);
+            border: 3px solid var(--bd, #000); border-radius: 12px;
+            box-shadow: 5px 5px 0 var(--bd, #000);
+            transition: transform .24s ease, opacity .24s ease;
+        }
+        #md-loader.is-done .md-ld-card { transform: scale(0.96) translateY(4px); opacity: 0; }
+        #md-loader .md-ld-crest {
+            width: 40px; height: 40px; flex: 0 0 40px;
+            display: grid; place-items: center;
+            background: var(--cream, #2f2354);
+            border: 2.5px solid var(--bd, #000); border-radius: 9px;
+            box-shadow: 2px 2px 0 var(--bd, #000);
+            color: var(--yellow, #7c5cff);
+        }
+        html[data-md-mode="novels"] #md-loader .md-ld-crest { color: var(--lime, #238c7c); }
+        #md-loader .md-ld-crest svg { width: 24px; height: 24px; display: block; }
+        #md-loader .md-ld-core {
+            transform-origin: 12px 13px;
+            animation: mdCrestPulse 1.15s cubic-bezier(.4, 0, .2, 1) infinite;
+        }
+        #md-loader .md-ld-body { display: flex; flex-direction: column; gap: 6px; min-width: 158px; }
+        #md-loader .md-ld-top { display: flex; align-items: center; gap: 7px; }
+        #md-loader .md-ld-brand {
+            font: 900 14.5px/1 'DM Sans', system-ui, sans-serif;
+            letter-spacing: .04em; text-transform: uppercase; color: var(--ink, #ece8ff);
+        }
+        html[data-md-mode="novels"] #md-loader .md-ld-brand { font-family: 'Lora', Georgia, serif; letter-spacing: .02em; }
+        #md-loader .md-ld-tag {
+            padding: 2px 6px; border-radius: 5px; border: 1.5px solid var(--bd, #000);
+            background: var(--yellow, #5a3fc2); color: #fff;
+            font: 800 9.5px/1.2 'JetBrains Mono', monospace; text-transform: uppercase; letter-spacing: .07em;
+        }
+        html[data-md-mode="novels"] #md-loader .md-ld-tag { background: var(--lime, #238c7c); }
+        #md-loader .md-ld-msg {
+            font: 700 11px/1 'JetBrains Mono', monospace; color: var(--muted, #a9a0d0);
+            text-transform: uppercase; letter-spacing: .06em;
+        }
+        #md-loader .md-ld-bars { display: flex; gap: 5px; margin-top: 2px; }
+        #md-loader .md-ld-bars span {
+            flex: 1; height: 6px; border-radius: 3px; border: 1.5px solid var(--bd, #000);
+            background: var(--soft, #33295a); transform-origin: center;
+            animation: mdBarPulse .95s ease-in-out infinite;
+        }
+        #md-loader .md-ld-bars span:nth-child(1) { --bar-c: var(--yellow, #5a3fc2); animation-delay: 0s; }
+        #md-loader .md-ld-bars span:nth-child(2) { --bar-c: var(--pink, #a3315f); animation-delay: .16s; }
+        #md-loader .md-ld-bars span:nth-child(3) { --bar-c: var(--lime, #1b7f68); animation-delay: .32s; }
+        @keyframes mdCrestPulse {
+            0%, 100% { transform: scale(0.86) rotate(0deg); opacity: .72; }
+            50% { transform: scale(1.12) rotate(45deg); opacity: 1; }
+        }
+        @keyframes mdBarPulse {
+            0%, 100% { background: var(--soft, #33295a); transform: scaleY(0.82); }
+            45% { background: var(--bar-c); transform: scaleY(1.15); }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            #md-loader .md-ld-core, #md-loader .md-ld-bars span { animation: none !important; }
+        }
 
         /* Hide native scrollbar in chapter reader (replaced by #md-progress rail) */
         html[data-md-page="chapter"],
@@ -5501,7 +5604,7 @@
         }
 
         for (const [start, maxH] of hits) {
-            if (!start || !start.isConnected || start.closest('#cw-comments, #md-lib-modal, #md-list-picker, #md-rbar, #md-progress, .md-modal-backdrop')) continue;
+            if (!start || !start.isConnected || start.closest('#cw-comments, #md-lib-modal, #md-list-picker, #md-rbar, #md-progress, #md-loader, .md-modal-backdrop')) continue;
             let el = start;
             while (el.parentElement && el.parentElement !== document.body && el.parentElement.offsetHeight <= maxH) {
                 el = el.parentElement;
@@ -5517,7 +5620,7 @@
 
         // Full-width fixed overlays sitting directly under <body>
         document.querySelectorAll('body > div').forEach(div => {
-            if (div.id === 'forced-Search' || div.id === 'menu' || div.id === 'md-dock' || div.id === 'md-scrim' || div.id === 'md-bg' || div.id === 'md-toast' || div.id === 'md-lib-modal' || div.id === 'md-list-picker' || div.id === 'md-rbar' || div.id === 'md-progress' || div.classList.contains('md-modal-backdrop')) return;
+            if (div.id === 'forced-Search' || div.id === 'menu' || div.id === 'md-dock' || div.id === 'md-scrim' || div.id === 'md-bg' || div.id === 'md-toast' || div.id === 'md-lib-modal' || div.id === 'md-list-picker' || div.id === 'md-rbar' || div.id === 'md-progress' || div.id === 'md-loader' || div.classList.contains('md-modal-backdrop')) return;
             const s = getComputedStyle(div);
             if (s.position === 'fixed' && +s.zIndex > 999 && div.offsetWidth >= innerWidth * 0.9) div.remove();
         });
@@ -5716,6 +5819,13 @@
                               (img && (img.getAttribute('title') || img.getAttribute('alt'))) || '';
             if (fullTitle) h2a.textContent = fullTitle;
             existingH2.dataset.md = 'title';
+            cell.querySelectorAll('a[href*="chapter"], .chap-date a, [data-md="row"] a').forEach(ca => {
+                const t = ca.textContent.trim();
+                if (/^chapter\s+\d/i.test(t)) {
+                    ca.title = t;
+                    ca.textContent = t.replace(/^chapter\s+/i, 'Ch. ');
+                }
+            });
             return;
         }
 
@@ -5867,7 +5977,7 @@
 
     function findHeading(sec) {
         const ok = p =>
-            p.dataset.md !== 'head' && !p.closest('[data-md="head"]') && !p.matches(UI_ZONES) && !p.closest('#forced-Search, #menu, #resultbox, #cw-comments') &&
+            p.dataset.md !== 'head' && !p.closest('[data-md="head"]') && !p.matches(UI_ZONES) && !p.matches('.pagination, [class*="pagination"]') && !p.closest('.pagination, #forced-Search, #menu, #resultbox, #cw-comments') &&
             !p.querySelector('img') && p.children.length <= 3 &&
             (t => t.length > 0 && t.length <= 40 && !/see\s*more/i.test(t))(p.textContent.trim());
         let n = sec;
@@ -8976,7 +9086,7 @@
      *  dock hidden until you tap the page; header hides while reading down
      * ==================================================================== */
     const TAP_IGNORE = 'a, button, input, select, textarea, label, summary, details, dialog, iframe, [role="button"], ' +
-        '#md-dock, #md-rbar, #md-progress, .md-modal-backdrop, #md-np, #md-mode, #md-toast, #md-lock, #md-scrim, #md-bg, #menu, #forced-Search, ' +
+        '#md-dock, #md-rbar, #md-progress, #md-loader, .md-modal-backdrop, #md-np, #md-mode, #md-toast, #md-lock, #md-scrim, #md-bg, #menu, #forced-Search, ' +
         '#cw-comments, #comments-section, nav, header';
 
     function headerAutoHide() {
@@ -9123,9 +9233,56 @@
     }
 
     /* ====================================================================
+     *  DOCUMENT-START LOADING CURTAIN (#md-loader)
+     * ==================================================================== */
+    function initLoadingCurtain() {
+        if (document.readyState === 'complete') return;
+        if (document.getElementById('md-loader')) return;
+        const page = PAGE();
+        const isNov = root.dataset.mdMode === 'novels';
+        const msg = page === 'chapter'
+            ? (isNov ? 'Opening chapter…' : 'Summoning chapter…')
+            : page === 'overview'
+                ? (isNov ? 'Opening novel…' : 'Opening series…')
+                : (isNov ? 'Loading novels…' : 'Loading archive…');
+        const el = document.createElement('div');
+        el.id = 'md-loader';
+        el.setAttribute('aria-busy', 'true');
+        el.setAttribute('aria-label', msg);
+        el.innerHTML =
+            '<div class="md-ld-card">' +
+                '<div class="md-ld-crest" aria-hidden="true">' +
+                    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">' +
+                        '<path d="M5 4c0 4.5 2.5 6.5 7 6.5S19 8.5 19 4"/>' +
+                        '<path d="M4 11.5 12 21l8-9.5"/>' +
+                        '<polygon class="md-ld-core" points="12,9 15.5,13 12,17 8.5,13" fill="currentColor" stroke="none"/>' +
+                    '</svg>' +
+                '</div>' +
+                '<div class="md-ld-body">' +
+                    '<div class="md-ld-top">' +
+                        '<span class="md-ld-brand">MangaDemon</span>' +
+                        `<span class="md-ld-tag">${isNov ? 'Novels' : 'Comics'}</span>` +
+                    '</div>' +
+                    `<div class="md-ld-msg">${msg}</div>` +
+                    '<div class="md-ld-bars"><span></span><span></span><span></span></div>' +
+                '</div>' +
+            '</div>';
+        (document.documentElement || document.body).appendChild(el);
+        const dismiss = () => {
+            if (!el.isConnected || el.dataset.mdDone) return;
+            el.dataset.mdDone = '1';
+            el.classList.add('is-done');
+            setTimeout(() => { if (el.isConnected) el.remove(); }, 280);
+        };
+        window.addEventListener('load', () => setTimeout(dismiss, 120), { once: true });
+        setTimeout(dismiss, 2200);
+    }
+
+    /* ====================================================================
      *  RUN LOOP
      * ==================================================================== */
     injectStyles();
+    try { initLoadingCurtain(); } catch (_) {}
 
     function run() {
         injectStyles();
@@ -9164,7 +9321,7 @@
             purgeMembershipPopup();
         }
         // ignore our own widgets (progress text updates etc.) so they don't re-trigger a full pass
-        if (muts.every(m => { const el = m.target.nodeType === 1 ? m.target : m.target.parentElement; return el && el.closest('#md-hero, #md-continue-reading, #md-dock, #md-rbar, #md-progress, #md-toast, #md-scrim, #md-sel-bar, #md-novel-ov, #md-nov-nav, .md-modal-backdrop'); })) return;
+        if (muts.every(m => { const el = m.target.nodeType === 1 ? m.target : m.target.parentElement; return el && el.closest('#md-hero, #md-continue-reading, #md-dock, #md-rbar, #md-progress, #md-loader, #md-toast, #md-scrim, #md-sel-bar, #md-novel-ov, #md-nov-nav, .md-modal-backdrop'); })) return;
         schedule();
     }).observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
 })();
