@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         DemonicScans Neobrutalism + De-bloat
 // @namespace    https://github.com/17Arigato-jwd/neobrutal-scans
-// @version      2026-11-29.3
+// @version      2026-11-29.4
 // @description  Neobrutalist skin for DemonicScans (comic + novel sides): removes ads/popups/account UI/community links, comic<->novel switch, novel reader formatting, adds reader tools (zoom, background, .cbz download) and multi-chapter select + zip download.
 // @author       17Arigato-jwd
 // @homepageURL  https://github.com/17Arigato-jwd/neobrutal-scans
@@ -1736,13 +1736,13 @@
             #md-top, #scroll-top-btn { bottom: calc(96px + env(safe-area-inset-bottom)) !important; right: 20px !important; }
             #md-np { left: 0; right: 0; bottom: 0; width: 100%; transform: none; max-height: 62vh; border-radius: 16px 16px 0 0; border-inline-width: 0; border-bottom-width: 0; box-shadow: 0 -6px 0 var(--bd); padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
             #md-np .np-r { grid-template-columns: 62px 1fr auto; }
-            #md-dock { flex-wrap: nowrap !important; gap: 3px !important; padding: 5px !important; left: 8px !important; right: 8px !important; transform: none !important; max-width: none !important; justify-content: space-between; bottom: calc(8px + env(safe-area-inset-bottom)) !important; }
+            #md-dock { display: grid !important; grid-template-columns: repeat(7, 1fr) !important; gap: 5px !important; padding: 6px !important; left: 8px !important; right: 8px !important; transform: none !important; max-width: none !important; bottom: calc(8px + env(safe-area-inset-bottom)) !important; }
             #md-dock.hide { transform: translateY(calc(100% + 28px)) !important; }
-            #md-dock button { height: 38px !important; min-width: 0 !important; flex: 1 1 0; padding: 0 2px !important; }
+            #md-dock button { height: 38px !important; min-width: 0 !important; width: 100% !important; padding: 0 2px !important; }
             #md-dock .md-sep { display: none !important; }
             #md-dock .md-lbl { display: none !important; }
-            #md-dock .md-dl { min-width: 0 !important; }
-            #md-dock .md-zoom { font-size: 11px !important; flex: 1.4 1 0 !important; }
+            #md-dock .md-dl { min-width: 0 !important; grid-column: span 2; }
+            #md-dock .md-zoom { font-size: 11px !important; }
             #md-np { bottom: 0; }
             #md-toast { bottom: calc(72px + env(safe-area-inset-bottom)) !important; }
         }
@@ -2710,10 +2710,10 @@
             flex-direction: row !important;
             align-items: center !important;
             justify-content: space-between !important;
-            gap: 6px !important;
+            gap: 4px !important;
             width: 100% !important;
             margin: 2px 0 0 0 !important;
-            padding: 4px 8px !important;
+            padding: 3px 6px !important;
             box-sizing: border-box !important;
             background: var(--soft) !important;
             color: var(--ink) !important;
@@ -2722,23 +2722,29 @@
             box-shadow: 1px 1px 0 var(--bd) !important;
         }
         [data-md-trans="1"] .md-trans-chap {
-            font: 800 12px/1.2 'JetBrains Mono', monospace !important;
+            flex: 0 0 auto !important;
+            font: 800 11px/1.2 'JetBrains Mono', monospace !important;
+            font-variant-numeric: tabular-nums !important;
             color: var(--ink) !important;
             white-space: nowrap !important;
-            overflow: hidden !important;
-            text-overflow: ellipsis !important;
+            overflow: visible !important;
+            letter-spacing: -0.02em !important;
         }
         [data-md-trans="1"] .md-trans-date,
         [data-md-trans="1"] [data-mdd] {
             display: inline-flex !important;
             align-items: center !important;
-            flex: none !important;
-            padding: 1px 6px !important;
+            flex: 0 1 auto !important;
+            min-width: 0 !important;
+            overflow: hidden !important;
+            text-overflow: ellipsis !important;
+            padding: 1px 5px !important;
             background: var(--card) !important;
             color: var(--muted) !important;
             border: 1px solid var(--bd) !important;
             border-radius: 5px !important;
-            font: 700 10.5px/1.2 'JetBrains Mono', monospace !important;
+            font: 700 10px/1.2 'JetBrains Mono', monospace !important;
+            font-variant-numeric: tabular-nums !important;
             white-space: nowrap !important;
         }
         [data-md-trans="1"] [data-mdd][data-new] {
@@ -4250,31 +4256,42 @@
         ${OV} #manga-page > .center-align { padding: 0; }
         ${OV} #manga-page img {
             display: block; width: 100% !important; height: auto !important; aspect-ratio: 2 / 3; object-fit: cover;
-            border: var(--bw) solid var(--bd) !important; border-radius: var(--r) !important; box-shadow: var(--sh);
+            border: var(--bw) solid var(--bd) !important; border-radius: 12px !important; box-shadow: var(--sh);
+            outline: 1px solid oklch(0 0 0 / 0.1); outline-offset: -1px;
             background: var(--soft);
         }
+        html[data-md-theme="dark"] ${OV} #manga-page img { outline-color: oklch(1 0 0 / 0.1); }
         ${OV} #read-first, ${OV} #bookmark {
-            display: block; width: 100% !important; max-width: 100% !important; box-sizing: border-box !important; float: none !important; margin: 0 !important; padding: 11px 14px !important; list-style: none;
-            border: var(--bw) solid var(--bd); border-radius: 8px; box-shadow: var(--sh-sm);
-            font: 800 14px 'DM Sans', sans-serif; text-transform: uppercase; letter-spacing: .04em; text-align: center;
-            color: var(--ink) !important; transition: transform .1s, box-shadow .1s;
+            display: flex; align-items: center; justify-content: center; gap: 8px;
+            width: 100% !important; max-width: 100% !important; min-height: 44px; box-sizing: border-box !important; float: none !important; margin: 0 !important; padding: 10px 14px !important; list-style: none;
+            border: var(--bw) solid var(--bd); border-radius: 10px; box-shadow: var(--sh-sm);
+            font: 800 13.5px/1.2 'DM Sans', sans-serif; text-transform: uppercase; letter-spacing: .05em; text-align: center;
+            color: var(--ink) !important; transition: transform .12s ease, box-shadow .12s ease, background-color .14s ease;
         }
         ${OV} #read-first { background: var(--pink) !important; }
         ${OV} #bookmark { background: var(--lime) !important; }
-        ${OV} #read-first:hover, ${OV} #bookmark:hover { transform: translate(1px, 1px); box-shadow: 1px 1px 0 var(--bd); }
+        ${OV} #read-first:hover, ${OV} #bookmark:hover { transform: translate(-1px, -1px); box-shadow: 3px 3px 0 var(--bd); }
+        ${OV} #read-first:active, ${OV} #bookmark:active, ${OV} .md-ov-lib-btn:active, ${OV} .md-more:active { transform: scale(0.96) !important; }
+        ${OV} #manga-page .md-ov-lib-btn {
+            display: flex !important; align-items: center; justify-content: center; gap: 8px;
+            width: 100% !important; min-height: 44px; margin: 0 !important; padding: 10px 14px !important;
+            border: var(--bw) solid var(--bd) !important; border-radius: 10px !important; box-shadow: var(--sh-sm) !important;
+            font: 800 13.5px/1.2 'DM Sans', sans-serif !important; text-transform: uppercase; letter-spacing: .05em;
+            transition: transform .12s ease, box-shadow .12s ease, background-color .14s ease, color .14s ease !important;
+        }
+        ${OV} #manga-page .md-ov-lib-btn:hover { transform: translate(-1px, -1px); box-shadow: 3px 3px 0 var(--bd) !important; }
         ${OV} :is(#read-first, #bookmark) li { list-style: none; color: var(--ink) !important; background: transparent !important; padding: 0 !important; margin: 0 !important; }
         ${OV} #bookmark svg { fill: none; stroke: var(--ink) !important; top: 4px !important; }
-        ${OV} #R-V-B { display: grid !important; grid-template-columns: repeat(3, 1fr); gap: 8px; width: auto !important; margin: 0 !important; }
+        ${OV} #R-V-B { display: grid !important; grid-template-columns: repeat(2, 1fr); gap: 8px; width: auto !important; margin: 0 !important; }
         ${OV} #R-V-B .RVB {
-            display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
-            width: auto !important; float: none !important; margin: 0 !important; padding: 8px 4px !important; min-width: 0;
+            display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+            width: auto !important; float: none !important; margin: 0 !important; padding: 10px 8px !important; min-width: 0;
             background: var(--card) !important; color: var(--ink) !important;
-            border: var(--bw) solid var(--bd); border-radius: 8px; box-shadow: var(--sh-sm);
-            font: 800 13px 'JetBrains Mono', monospace; list-style: none;
+            border: var(--bw) solid var(--bd); border-radius: 10px; box-shadow: var(--sh-sm);
+            font: 800 13px/1.2 'JetBrains Mono', monospace; font-variant-numeric: tabular-nums; list-style: none;
         }
-        ${OV} #R-V-B .RVB svg { position: static !important; width: 20px; height: 20px; }
+        ${OV} #R-V-B .RVB svg { position: static !important; width: 18px; height: 18px; }
         ${OV} #R-V-B .RVB:has(svg[fill="#606EFE"]) { display: none; }  /* bookmark count: account feature */
-        ${OV} #R-V-B { grid-template-columns: repeat(2, 1fr); }
         ${OV} #R-V-B .Rate { display: none !important; }
         ${OV} #manga-info-rightColumn {
             float: none !important; width: auto !important; margin: 0 !important; min-width: 0;
@@ -4282,32 +4299,60 @@
         }
         ${OV} :is(#manga-info-rightColumn > .light-bg, #chapters-container) {
             background: var(--card) !important; color: var(--ink) !important;
-            border: var(--bw) solid var(--bd) !important; border-radius: 12px !important;
-            box-shadow: var(--sh) !important; padding: 20px 22px !important; margin: 0 !important;
+            border: var(--bw) solid var(--bd) !important; border-radius: 14px !important;
+            box-shadow: var(--sh) !important; padding: 24px 26px !important; margin: 0 !important;
         }
         ${OV} .big-fat-titles {
-            margin: 0 0 10px !important; text-align: left !important; color: var(--ink) !important;
-            font: 900 clamp(26px, 3.4vw, 40px)/1.1 'DM Sans', sans-serif !important; letter-spacing: -.01em;
+            margin: 0 0 12px !important; text-align: left !important; color: var(--ink) !important;
+            font: 900 clamp(24px, 3vw, 36px)/1.12 'DM Sans', sans-serif !important; letter-spacing: -.02em;
         }
-        ${OV} .big-fat-titles::after { content: ""; display: block; width: 64px; height: 8px; margin-top: 10px; background: var(--yellow); border: var(--bw) solid var(--bd); border-radius: 4px; }
-        ${OV} .genres-list { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 14px; text-align: left; }
+        ${OV} .big-fat-titles::after { display: none !important; content: none !important; }
+        ${OV} .genres-list { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 18px; padding: 0; text-align: left; }
         ${OV} .genres-list li {
-            list-style: none; padding: 2px 12px; background: var(--blue); color: var(--ink) !important;
-            border: var(--bw) solid var(--bd); border-radius: 999px; box-shadow: var(--sh-sm);
-            font: 700 12px/1.6 'JetBrains Mono', monospace;
+            list-style: none; padding: 4px 10px; background: var(--soft); color: var(--ink) !important;
+            border: 2px solid var(--bd); border-radius: 6px; box-shadow: 2px 2px 0 var(--bd);
+            font: 700 11px/1.2 'JetBrains Mono', monospace; text-transform: uppercase; letter-spacing: .04em;
         }
         ${OV} .genres-list + br { display: none; }
-        ${OV} .white-font { color: var(--ink) !important; font-size: 15.5px; line-height: 1.65; max-width: 80ch; margin-bottom: 18px; }
+        ${OV} .white-font {
+            color: var(--ink) !important; font-size: 15px; line-height: 1.68; max-width: 74ch;
+            margin: 0 0 14px; opacity: .92;
+        }
         ${OV} .md-seo { display: none; }
-        ${OV} #manga-info-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; }
+        ${OV} #manga-info-stats {
+            display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px;
+            margin-top: 18px; padding-top: 18px; border-top: 2px solid var(--bd);
+        }
         ${OV} #manga-info-stats > div {
-            flex-direction: column !important; gap: 2px; padding: 8px 12px; margin: 0;
-            background: var(--cream); border: var(--bw) solid var(--bd); border-radius: 8px;
+            display: flex !important; flex-direction: column !important; gap: 4px; padding: 10px 13px; margin: 0;
+            background: var(--cream); border: 2px solid var(--bd); border-radius: 8px;
+            box-shadow: 2px 2px 0 var(--bd); min-width: 0;
         }
-        ${OV} #manga-info-stats li { list-style: none; width: auto !important; font-weight: 800; color: var(--ink) !important; }
+        ${OV} #manga-info-stats > div.md-stat-wide {
+            grid-column: 1 / -1 !important;
+        }
+        ${OV} #manga-info-stats li {
+            list-style: none; width: auto !important; font: 700 13.5px/1.4 'DM Sans', sans-serif; color: var(--ink) !important;
+            overflow-wrap: break-word;
+        }
         ${OV} #manga-info-stats li:first-child {
-            font: 700 10.5px/1.2 'JetBrains Mono', monospace; text-transform: uppercase; letter-spacing: .08em; color: var(--muted) !important;
+            font: 700 10px/1.2 'JetBrains Mono', monospace; text-transform: uppercase; letter-spacing: .08em; color: var(--muted) !important;
         }
+        ${OV} .md-alt-chips {
+            display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px;
+        }
+        ${OV} .md-alt-chip {
+            display: inline-flex; align-items: center; padding: 3px 9px;
+            background: var(--card); color: var(--ink); border: 1.5px solid var(--bd); border-radius: 6px;
+            font: 600 12px/1.35 'DM Sans', sans-serif;
+        }
+        ${OV} .md-status-val { display: inline-flex; align-items: center; gap: 6px; }
+        ${OV} .md-status-dot {
+            width: 8px; height: 8px; border-radius: 999px; border: 1.5px solid var(--bd); flex: 0 0 auto;
+            background: var(--lime);
+        }
+        ${OV} .md-status-dot[data-st="done"] { background: var(--blue); }
+        ${OV} .md-status-dot[data-st="hiatus"] { background: var(--pink); }
         ${OV} #chapters-container h2 {
             margin: 0 0 14px !important; display: inline-block; padding: 0 6px;
             background: linear-gradient(transparent 62%, var(--yellow) 62%);
@@ -4457,6 +4502,124 @@
             border-radius: 8px; font: 700 13px 'DM Sans', sans-serif; opacity: 0; pointer-events: none; transition: opacity .2s;
         }
         #md-toast.show { opacity: 1; }
+
+        /* Synced Reader Top Bar (#md-rbar), Clamped Progress Rail (#md-progress), Icon Swaps & Modals */
+        html[data-md-page="chapter"]:not([data-md-mode="novel"]) body > nav { display: none !important; }
+        html[data-md-page="chapter"]:not([data-md-mode="novel"]) .chapter-info:has(h1) { display: none !important; }
+        html[data-md-page="chapter"][data-md-stretch="1"] img.imgholder {
+            width: 100% !important; max-width: 100% !important; border-inline: 0 !important;
+        }
+        #md-rbar {
+            position: fixed; top: 0; left: 0; right: 0; z-index: 125;
+            display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 10px;
+            box-sizing: border-box; padding: max(9px, env(safe-area-inset-top)) 16px 9px;
+            background: var(--card); color: var(--ink);
+            border-bottom: var(--bw) solid var(--bd); box-shadow: 0 4px 0 var(--bd);
+            transition: transform .22s cubic-bezier(.22, 1, .36, 1), opacity .2s ease;
+        }
+        html[data-md-page="chapter"][data-md-navhide="1"] #md-rbar {
+            transform: translateY(calc(-100% - 12px)); opacity: 0; pointer-events: none;
+        }
+        #md-rbar .md-rb-left { display: inline-flex; align-items: center; gap: 8px; justify-self: start; min-width: 0; }
+        #md-rbar .md-rb-right { display: inline-flex; align-items: center; gap: 8px; justify-self: end; min-width: 0; }
+        #md-rbar .md-rb-btn {
+            display: inline-flex; align-items: center; justify-content: center; gap: 7px; flex: 0 0 auto;
+            height: 36px; padding: 0 11px; box-sizing: border-box;
+            background: var(--card); color: var(--ink) !important;
+            border: var(--bw) solid var(--bd); border-radius: 8px; box-shadow: var(--sh-sm);
+            font: 800 12px/1 'DM Sans', sans-serif; letter-spacing: .04em; text-transform: uppercase;
+            text-decoration: none !important; cursor: pointer;
+            transition: transform .12s ease, box-shadow .12s ease, background-color .14s ease, color .14s ease;
+        }
+        #md-rbar .md-rb-btn:hover { background: var(--yellow); color: #000 !important; transform: translate(-1px, -1px); box-shadow: 3px 3px 0 var(--bd); }
+        #md-rbar .md-rb-btn:active, #md-rbar .md-rb-chap:active, #md-dock button:active:not(:disabled) { transform: scale(0.96) !important; }
+        #md-rbar .md-rb-btn svg { width: 17px; height: 17px; flex: none; }
+        #md-rbar .md-rb-title {
+            justify-self: center; text-align: center; min-width: 0; max-width: min(46vw, 440px);
+            display: flex; flex-direction: column; align-items: center; gap: 3px;
+        }
+        #md-rbar .md-rb-title b {
+            display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+            font: 900 13.5px/1.15 'DM Sans', sans-serif; color: var(--ink);
+        }
+        #md-rbar .md-rb-chap {
+            display: inline-flex; align-items: center; gap: 5px; padding: 2px 10px;
+            border-radius: 7px; border: 2px solid var(--bd); background: var(--soft); color: var(--ink);
+            box-shadow: var(--sh-sm); font: 800 11px/1.35 'JetBrains Mono', monospace;
+            cursor: pointer; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+            transition: transform .12s ease, background-color .14s ease, color .14s ease;
+        }
+        #md-rbar .md-rb-chap:hover { background: var(--yellow); color: #000; }
+        #md-dock .md-ic-swap {
+            position: relative; display: inline-flex; width: 18px; height: 18px; align-items: center; justify-content: center;
+        }
+        #md-dock .md-ic-swap > span {
+            position: absolute; inset: 0; display: inline-flex; align-items: center; justify-content: center;
+            transition: opacity .16s ease, transform .18s ease, filter .16s ease;
+        }
+        #md-dock .md-ic-swap .ic-b, #md-dock button.is-on .md-ic-swap .ic-a {
+            opacity: 0; transform: scale(0.75); filter: blur(2px);
+        }
+        #md-dock button.is-on .md-ic-swap .ic-b {
+            opacity: 1; transform: scale(1); filter: blur(0);
+        }
+        #md-dock button.is-on {
+            background: var(--yellow) !important; color: #000 !important; border-color: var(--bd) !important;
+        }
+        #md-progress {
+            position: fixed; top: 12px; bottom: var(--md-prog-bottom, 12px); right: 8px;
+            width: 6px; border-radius: 999px; background: rgba(127, 127, 127, 0.25);
+            border: 1px solid var(--bd); z-index: 118; cursor: pointer; overflow: hidden;
+            transition: opacity .2s ease, width .15s ease;
+        }
+        #md-progress:hover { width: 9px; }
+        #md-progress[data-side="left"] { left: 8px; right: auto; }
+        #md-progress[data-side="off"] { display: none !important; }
+        #md-progress-fill {
+            width: 100%; height: var(--md-prog-pct, 0%); background: var(--yellow); border-radius: 999px;
+            transition: height .08s linear;
+        }
+        :fullscreen #md-progress, :-webkit-full-screen #md-progress { display: none !important; }
+        .md-rchap-list {
+            display: flex; flex-direction: column; gap: 7px; max-height: 54vh; overflow-y: auto; padding: 2px 4px 4px 2px;
+        }
+        .md-rchap-item {
+            display: flex; align-items: center; justify-content: space-between; gap: 10px;
+            padding: 9px 12px; border-radius: 8px; border: 2px solid var(--bd);
+            background: var(--cream); color: var(--ink) !important; box-shadow: var(--sh-sm);
+            text-decoration: none !important; font: 800 13px/1.3 'JetBrains Mono', monospace;
+            transition: transform .12s ease, background-color .14s ease, color .14s ease;
+        }
+        .md-rchap-item:hover { transform: translate(-1px, -1px); box-shadow: var(--sh); background: var(--soft); }
+        .md-rchap-item.is-cur { background: var(--yellow) !important; color: #000 !important; }
+        .md-set-sec { display: flex; flex-direction: column; gap: 8px; }
+        .md-set-lbl {
+            font: 800 11px/1 'JetBrains Mono', monospace; text-transform: uppercase; letter-spacing: .07em; color: var(--muted);
+        }
+        .md-seg { display: grid; grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); gap: 8px; }
+        .md-seg button {
+            padding: 9px 12px; border-radius: 8px; border: 2px solid var(--bd); background: var(--cream); color: var(--ink);
+            box-shadow: var(--sh-sm); font: 800 12.5px/1.2 'JetBrains Mono', monospace; cursor: pointer;
+            transition: transform .12s ease, background-color .14s ease, color .14s ease;
+        }
+        .md-seg button:hover { transform: translate(-1px, -1px); }
+        .md-seg button.active { background: var(--yellow); color: #000; }
+        .md-range-row {
+            display: flex; align-items: center; gap: 12px; padding: 10px 12px;
+            border-radius: 8px; border: 2px solid var(--bd); background: var(--cream); box-shadow: var(--sh-sm);
+        }
+        .md-range-row input[type="range"] { flex: 1; accent-color: var(--yellow); }
+        .md-range-val {
+            min-width: 68px; text-align: right; font: 800 12.5px/1 'JetBrains Mono', monospace;
+            font-variant-numeric: tabular-nums; color: var(--ink);
+        }
+        @media (max-width: 720px) {
+            #md-rbar { gap: 6px; padding: max(8px, env(safe-area-inset-top)) 10px 8px; }
+            #md-rbar .md-rb-lbl { display: none; }
+            #md-rbar .md-rb-btn { padding: 0 9px; height: 34px; }
+            #md-rbar .md-rb-title b { font-size: 12px; }
+            #md-rbar .md-rb-chap { max-width: 130px; font-size: 10.5px; }
+        }
 
         /* =================================================================
            COMMENTS WIDGET  (series + chapter pages)
@@ -5063,7 +5226,7 @@
         }
 
         for (const [start, maxH] of hits) {
-            if (!start || !start.isConnected || start.closest('#cw-comments, #md-lib-modal, #md-list-picker, .md-modal-backdrop')) continue;
+            if (!start || !start.isConnected || start.closest('#cw-comments, #md-lib-modal, #md-list-picker, #md-rbar, #md-progress, .md-modal-backdrop')) continue;
             let el = start;
             while (el.parentElement && el.parentElement !== document.body && el.parentElement.offsetHeight <= maxH) {
                 el = el.parentElement;
@@ -5079,7 +5242,7 @@
 
         // Full-width fixed overlays sitting directly under <body>
         document.querySelectorAll('body > div').forEach(div => {
-            if (div.id === 'forced-Search' || div.id === 'menu' || div.id === 'md-dock' || div.id === 'md-scrim' || div.id === 'md-bg' || div.id === 'md-toast' || div.id === 'md-lib-modal' || div.id === 'md-list-picker' || div.classList.contains('md-modal-backdrop')) return;
+            if (div.id === 'forced-Search' || div.id === 'menu' || div.id === 'md-dock' || div.id === 'md-scrim' || div.id === 'md-bg' || div.id === 'md-toast' || div.id === 'md-lib-modal' || div.id === 'md-list-picker' || div.id === 'md-rbar' || div.id === 'md-progress' || div.classList.contains('md-modal-backdrop')) return;
             const s = getComputedStyle(div);
             if (s.position === 'fixed' && +s.zIndex > 999 && div.offsetWidth >= innerWidth * 0.9) div.remove();
         });
@@ -5336,7 +5499,8 @@
             if (chText) {
                 const chSpan = document.createElement('span');
                 chSpan.className = 'md-trans-chap';
-                chSpan.textContent = chText;
+                chSpan.title = chText;
+                chSpan.textContent = chText.replace(/^chapter\s+/i, 'Ch. ');
                 metaDiv.appendChild(chSpan);
             }
             if (dtText) {
@@ -6146,7 +6310,9 @@
         let activeTab = 'Currently Reading';
         const esc = s => String(s || '').replace(/</g, '&lt;');
         const escA = s => String(s || '').replace(/"/g, '&quot;');
-        const render = () => {
+        const render = (smoothTabScroll = false) => {
+            const prevBar = $('.md-lib-tabs-bar', wrap);
+            const prevScroll = prevBar ? prevBar.scrollLeft : 0;
             const lib = getLibrary();
             const names = Object.keys(lib);
             if (!lib[activeTab]) activeTab = names[0] || 'Currently Reading';
@@ -6157,7 +6323,7 @@
             ).join('');
             const gridHtml = items.length ? items.map(it => {
                 const img = it.cover || covers[it.slug] || '';
-                const href = it.chapterUrl || it.url || '#';
+                const href = it.url || (it.slug ? '/manga/' + it.slug : '#');
                 return `<div class="md-lib-item">
                     <button type="button" class="md-cr-rm" data-rm="${escA(it.slug)}" title="Remove from list">&times;</button>
                     <a href="${escA(href)}" style="text-decoration:none;color:inherit">
@@ -6184,17 +6350,26 @@
                     </div>
                 </div>
             </div>`;
+            const tabsBar = $('.md-lib-tabs-bar', wrap);
+            const activeBtn = tabsBar && $('.md-lib-tab.active', tabsBar);
+            if (tabsBar && activeBtn) {
+                tabsBar.scrollLeft = prevScroll;
+                requestAnimationFrame(() => {
+                    const target = activeBtn.offsetLeft - (tabsBar.clientWidth - activeBtn.offsetWidth) / 2;
+                    tabsBar.scrollTo({ left: Math.max(0, target), behavior: smoothTabScroll ? 'smooth' : 'auto' });
+                });
+            }
             items.forEach(it => {
                 if (!it.cover && !covers[it.slug] && it.url) resolveMissingCover(it.slug, it.url);
             });
             const dlg = $('.md-modal', wrap);
             if (dlg) dlg.addEventListener('reading-library-updated', () => {
-                render();
+                render(false);
                 try { renderContinueReading($('#md-hero')); } catch (_) {}
             });
             $('.md-modal-close', wrap).addEventListener('click', () => wrap.classList.remove('open'));
-            $$('.md-lib-tab[data-tab]', wrap).forEach(t => t.addEventListener('click', () => { activeTab = t.dataset.tab; render(); }));
-            $$('.md-cr-rm', wrap).forEach(b => b.addEventListener('click', () => { removeFromList(activeTab, b.dataset.rm); render(); }));
+            $$('.md-lib-tab[data-tab]', wrap).forEach(t => t.addEventListener('click', () => { activeTab = t.dataset.tab; render(true); }));
+            $$('.md-cr-rm', wrap).forEach(b => b.addEventListener('click', () => { removeFromList(activeTab, b.dataset.rm); render(false); }));
             const inp = $('.md-lib-new-row input', wrap);
             $('.md-lib-new-row button', wrap).addEventListener('click', () => {
                 const name = inp.value.trim();
@@ -6203,10 +6378,10 @@
                 if (!l[name]) l[name] = [];
                 setLibrary(l);
                 activeTab = name;
-                render();
+                render(true);
             });
         };
-        render();
+        render(false);
         wrap.classList.add('open');
     }
 
@@ -6258,9 +6433,10 @@
             thumbHost.appendChild(btn);
         });
 
-        // 3. Full-width Add to List button on series overview pages
+        // 3. Full-width Add to List button on series overview pages (placed in left rail under Read First)
         if (PAGE() === 'overview' && !document.getElementById('md-ov-lib-btn')) {
-            const host = $('#manga-info-rightColumn') || $('#manga-info-stats')?.parentElement || $('#manga-info-container');
+            const leftRail = $('#manga-page');
+            const host = leftRail || $('#manga-info-rightColumn') || $('#manga-info-container');
             if (host) {
                 const slug = seriesSlugFromUrl(location.href);
                 const title = toTitleCase(($('#manga-info-rightColumn h1, h1')?.textContent || document.title.split(' - ')[0] || '').trim());
@@ -6278,8 +6454,10 @@
                 btn.addEventListener('click', () => {
                     openListPicker({ slug, title, url: location.href, cover }, syncOv);
                 });
-                const stats = $('#manga-info-stats', host);
-                if (stats) stats.after(btn);
+                const readFirst = leftRail && $('#read-first', leftRail);
+                const rvb = leftRail && $('#R-V-B', leftRail);
+                if (readFirst) readFirst.after(btn);
+                else if (rvb) rvb.before(btn);
                 else host.appendChild(btn);
             }
         }
@@ -7036,12 +7214,46 @@
                 while (n && k < 2) { const nx = n.nextSibling; if (n.nodeName === 'BR') { n.remove(); k++; } n = nx; }
             }
         }
-        // stat rows with nothing in them (e.g. "Alternatives")
+        // stat rows: remove empties, span full-width for Alternatives with clean chips, add status indicator
         $$('#manga-info-stats > div', box).forEach(row => {
+            const lbl = row.children[0];
             const val = row.children[1];
             if (!val) return;
-            if (!val.textContent.replace(/[\s\u00a0]/g, '')) row.remove();
-            else val.textContent = val.textContent.replace(/^[\s\u00a0]+/, '').trim();
+            const raw = val.textContent.replace(/^[\s\u00a0]+/, '').trim();
+            if (!raw.replace(/[\s\u00a0]/g, '')) { row.remove(); return; }
+            const lblTxt = (lbl ? lbl.textContent : '').trim().toLowerCase();
+            if (/alternat/.test(lblTxt) || raw.length > 48) {
+                row.classList.add('md-stat-wide');
+                const parts = raw.split(/[;\n|]+/).map(s => s.trim()).filter(Boolean);
+                if (parts.length > 1) {
+                    const seen = new Set();
+                    const uniq = parts.filter(p => { const k = p.toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true; });
+                    val.textContent = '';
+                    const wrap = document.createElement('div');
+                    wrap.className = 'md-alt-chips';
+                    uniq.forEach(t => {
+                        const chip = document.createElement('span');
+                        chip.className = 'md-alt-chip';
+                        chip.textContent = t;
+                        wrap.appendChild(chip);
+                    });
+                    val.appendChild(wrap);
+                } else {
+                    val.textContent = raw.replace(/;\s*$/, '');
+                }
+            } else if (/status/.test(lblTxt)) {
+                const st = /complet|end/i.test(raw) ? 'done' : (/hiatus|drop|cancel/i.test(raw) ? 'hiatus' : 'live');
+                val.textContent = '';
+                const sp = document.createElement('span');
+                sp.className = 'md-status-val';
+                const dot = document.createElement('span');
+                dot.className = 'md-status-dot';
+                dot.dataset.st = st;
+                sp.append(dot, document.createTextNode(raw));
+                val.appendChild(sp);
+            } else {
+                val.textContent = raw;
+            }
         });
         if (CONFIG.hideAccountUi) $$('#bookmark, #rate-container, #rate-active', box).forEach(e => e.remove());
         try { setupShowMore(box); } catch (e) { console.warn('[MD] more', e); }
@@ -7074,6 +7286,14 @@
         moon: SVG('<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>'),
         bookmark: SVG('<path d="M6 4h12v17l-6-4-6 4V4z"/>'),
         bookmarkFill: SVG('<path d="M6 4h12v17l-6-4-6 4V4z" fill="currentColor"/>'),
+        home: SVG('<path d="M3 11 12 3l9 8M5 9.5V20h5v-6h4v6h5V9.5"/>'),
+        chat: SVG('<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1.1-4.6A8 8 0 1 1 21 12z"/>'),
+        stretch: SVG('<path d="M4 12h16M4 12l4-4M4 12l4 4M20 12l-4-4M20 12l-4 4"/>'),
+        shrinkW: SVG('<path d="M9 12H3m6 0-3-3m3 3-3 3M15 12h6m-6 0 3-3m-3 3 3 3"/>'),
+        scroll: SVG('<polygon points="7 5 19 12 7 19 7 5" fill="currentColor" stroke="none"/>'),
+        expand: SVG('<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>'),
+        compress: SVG('<path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/>'),
+        gear: SVG('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l-.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>'),
     };
 
     const reader = { zoom: 1, bg: 'paper', dock: null, dl: null };
@@ -7409,51 +7629,326 @@
         });
     }
 
+    let autoScrollRaf = 0;
+    let autoScrollLast = 0;
+    let autoScrollCarry = 0;
+    let autoScrollSpeed = Number(store.get('autoScrollSpeed', 150)) || 150;
+
+    function setAutoScroll(on) {
+        const btn = reader.dock && $('[data-act="autoscroll"]', reader.dock);
+        if (!on) {
+            if (autoScrollRaf) cancelAnimationFrame(autoScrollRaf);
+            autoScrollRaf = 0;
+            autoScrollCarry = 0;
+            if (btn) btn.classList.remove('is-on');
+            return;
+        }
+        if (btn) btn.classList.add('is-on');
+        autoScrollSpeed = Number(store.get('autoScrollSpeed', autoScrollSpeed)) || 150;
+        autoScrollLast = performance.now();
+        autoScrollCarry = 0;
+        const tick = now => {
+            if (!autoScrollRaf) return;
+            const dt = Math.min(0.1, Math.max(0, (now - autoScrollLast) / 1000));
+            autoScrollLast = now;
+            autoScrollCarry += autoScrollSpeed * dt;
+            const step = Math.trunc(autoScrollCarry);
+            if (step !== 0) {
+                try { window.scrollBy({ top: step, left: 0, behavior: 'instant' }); }
+                catch (_) { window.scrollBy(0, step); }
+                autoScrollCarry -= step;
+            }
+            if (innerHeight + scrollY >= document.documentElement.scrollHeight - 4) {
+                setAutoScroll(false);
+                return;
+            }
+            autoScrollRaf = requestAnimationFrame(tick);
+        };
+        autoScrollRaf = requestAnimationFrame(tick);
+    }
+
+    function applyStretch(on, persist = true) {
+        const val = !!on;
+        if (val) root.dataset.mdStretch = '1';
+        else delete root.dataset.mdStretch;
+        if (persist) store.set('stretch', val);
+        const btn = reader.dock && $('[data-act="stretch"]', reader.dock);
+        if (btn) btn.classList.toggle('is-on', val);
+    }
+
+    function syncFullscreenBtn() {
+        const btn = reader.dock && $('[data-act="fullscreen"]', reader.dock);
+        if (btn) btn.classList.toggle('is-on', !!document.fullscreenElement);
+    }
+    document.addEventListener('fullscreenchange', syncFullscreenBtn);
+
+    function toggleFullscreen() {
+        if (!document.fullscreenElement) {
+            (document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen || (() => {})).call(document.documentElement);
+        } else {
+            (document.exitFullscreen || document.webkitExitFullscreen || (() => {})).call(document);
+        }
+    }
+
+    function setupProgressRail() {
+        if (PAGE() !== 'chapter' || !document.body) return;
+        let rail = document.getElementById('md-progress');
+        if (!rail) {
+            rail = document.createElement('div');
+            rail.id = 'md-progress';
+            rail.title = 'Reading progress (click to jump)';
+            rail.innerHTML = '<div id="md-progress-fill"></div>';
+            document.body.appendChild(rail);
+            rail.addEventListener('click', e => {
+                const imgs = pageImages();
+                if (!imgs.length) return;
+                const firstTop = imgs[0].getBoundingClientRect().top + scrollY;
+                const lastBot = imgs[imgs.length - 1].getBoundingClientRect().bottom + scrollY;
+                const rect = rail.getBoundingClientRect();
+                const ratio = Math.max(0, Math.min(1, (e.clientY - rect.top) / Math.max(1, rect.height)));
+                const targetY = firstTop + ratio * Math.max(0, lastBot - firstTop - innerHeight);
+                window.scrollTo({ top: targetY, behavior: 'smooth' });
+            });
+            const update = () => {
+                const side = store.get('progSide', 'right');
+                rail.dataset.side = side;
+                if (side === 'off') return;
+                const imgs = pageImages();
+                if (!imgs.length) { rail.style.opacity = '0'; return; }
+                const firstTop = imgs[0].getBoundingClientRect().top + scrollY;
+                const lastRect = imgs[imgs.length - 1].getBoundingClientRect();
+                const lastBot = lastRect.bottom + scrollY;
+                const span = Math.max(1, lastBot - firstTop - innerHeight);
+                const pct = Math.max(0, Math.min(100, ((scrollY - firstTop) / span) * 100));
+                rail.style.setProperty('--md-prog-pct', pct.toFixed(1) + '%');
+                const distFromBottom = Math.max(0, Math.round(innerHeight - lastRect.bottom));
+                rail.style.setProperty('--md-prog-bottom', distFromBottom + 'px');
+                rail.style.opacity = lastRect.bottom < 48 ? '0' : '1';
+            };
+            let raf = 0;
+            const sched = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; update(); }); };
+            addEventListener('scroll', sched, { passive: true });
+            addEventListener('resize', sched, { passive: true });
+            setTimeout(update, 300);
+            rail.__update = update;
+        } else if (rail.__update) {
+            rail.__update();
+        }
+    }
+
+    function toggleChapterModal() {
+        let wrap = document.getElementById('md-rchap-modal');
+        const dockBtn = reader.dock && $('[data-act="chapters"]', reader.dock);
+        if (wrap && wrap.classList.contains('open')) {
+            wrap.classList.remove('open');
+            if (dockBtn) dockBtn.classList.remove('is-on');
+            return;
+        }
+        if (!wrap) {
+            wrap = document.createElement('div');
+            wrap.id = 'md-rchap-modal';
+            wrap.className = 'md-modal-backdrop';
+            wrap.addEventListener('click', e => {
+                if (e.target === wrap) {
+                    wrap.classList.remove('open');
+                    if (dockBtn) dockBtn.classList.remove('is-on');
+                }
+            });
+            document.body.appendChild(wrap);
+        }
+        const sel = $('.chapters-nav select');
+        const chapters = sel ? [...sel.options].map(opt => ({
+            href: opt.value || '#',
+            label: opt.textContent.trim(),
+            current: opt.selected,
+        })) : [];
+        const esc = s => String(s || '').replace(/</g, '&lt;');
+        const escA = s => String(s || '').replace(/"/g, '&quot;');
+        wrap.innerHTML = `<div class="md-modal" role="dialog" aria-label="Chapters">
+            <div class="md-modal-hd">
+                <h3>Chapters (${chapters.length})</h3>
+                <button type="button" class="md-modal-close" aria-label="Close">${ICON.stop}</button>
+            </div>
+            <div class="md-modal-bd">
+                <input type="search" class="md-search-input" placeholder="Filter chapters…">
+                <div class="md-rchap-list"></div>
+            </div>
+        </div>`;
+        wrap.classList.add('open');
+        if (dockBtn) dockBtn.classList.add('is-on');
+        $('.md-modal-close', wrap).addEventListener('click', () => {
+            wrap.classList.remove('open');
+            if (dockBtn) dockBtn.classList.remove('is-on');
+        });
+        const listEl = $('.md-rchap-list', wrap);
+        const inp = $('.md-search-input', wrap);
+        const render = q => {
+            const needle = (q || '').trim().toLowerCase();
+            const filtered = needle ? chapters.filter(c => c.label.toLowerCase().includes(needle)) : chapters;
+            listEl.innerHTML = filtered.length ? filtered.map(c =>
+                `<a class="md-rchap-item${c.current ? ' is-cur' : ''}" href="${escA(c.href)}"><span>${esc(c.label)}</span></a>`
+            ).join('') : '<p style="opacity:.7;font-size:13px">No matching chapters.</p>';
+        };
+        render('');
+        inp.addEventListener('input', () => render(inp.value));
+        const curEl = $('.md-rchap-item.is-cur', listEl);
+        if (curEl) requestAnimationFrame(() => curEl.scrollIntoView({ block: 'center' }));
+    }
+
+    function openSettingsModal() {
+        let wrap = document.getElementById('md-settings-modal');
+        if (!wrap) {
+            wrap = document.createElement('div');
+            wrap.id = 'md-settings-modal';
+            wrap.className = 'md-modal-backdrop';
+            wrap.addEventListener('click', e => { if (e.target === wrap) wrap.classList.remove('open'); });
+            document.body.appendChild(wrap);
+        }
+        const render = () => {
+            const curTheme = root.dataset.mdTheme || 'dark';
+            const speed = Number(store.get('autoScrollSpeed', 150)) || 150;
+            const progSide = store.get('progSide', 'right');
+            wrap.innerHTML = `<div class="md-modal" role="dialog" aria-label="Reader Settings">
+                <div class="md-modal-hd">
+                    <h3>Reader Settings</h3>
+                    <button type="button" class="md-modal-close" aria-label="Close">${ICON.stop}</button>
+                </div>
+                <div class="md-modal-bd">
+                    <div class="md-set-sec">
+                        <span class="md-set-lbl">Theme</span>
+                        <div class="md-seg" data-g="theme">
+                            <button type="button" data-v="light" class="${curTheme === 'light' ? 'active' : ''}">Light</button>
+                            <button type="button" data-v="dark" class="${curTheme === 'dark' ? 'active' : ''}">Dark</button>
+                        </div>
+                    </div>
+                    <div class="md-set-sec">
+                        <span class="md-set-lbl">Auto-Scroll Speed</span>
+                        <div class="md-range-row">
+                            <input type="range" id="md-set-speed" min="40" max="800" step="20" value="${speed}">
+                            <span class="md-range-val" id="md-set-speed-val">${speed} px/s</span>
+                        </div>
+                    </div>
+                    <div class="md-set-sec">
+                        <span class="md-set-lbl">Progress Rail</span>
+                        <div class="md-seg" data-g="prog">
+                            <button type="button" data-v="left" class="${progSide === 'left' ? 'active' : ''}">Left</button>
+                            <button type="button" data-v="right" class="${progSide === 'right' ? 'active' : ''}">Right</button>
+                            <button type="button" data-v="off" class="${progSide === 'off' ? 'active' : ''}">Off</button>
+                        </div>
+                    </div>
+                </div>
+            </div>`;
+            $('.md-modal-close', wrap).addEventListener('click', () => wrap.classList.remove('open'));
+            $$('[data-g="theme"] button', wrap).forEach(b => b.addEventListener('click', () => { setTheme(b.dataset.v); render(); }));
+            const spInp = $('#md-set-speed', wrap);
+            const spVal = $('#md-set-speed-val', wrap);
+            const syncSpeed = () => {
+                const v = Math.max(40, Math.min(800, Number(spInp.value) || 150));
+                autoScrollSpeed = v;
+                store.set('autoScrollSpeed', v);
+                spVal.textContent = v + ' px/s';
+            };
+            spInp.addEventListener('input', syncSpeed);
+            spInp.addEventListener('change', syncSpeed);
+            $$('[data-g="prog"] button', wrap).forEach(b => b.addEventListener('click', () => {
+                store.set('progSide', b.dataset.v);
+                const rail = document.getElementById('md-progress');
+                if (rail && rail.__update) rail.__update();
+                render();
+            }));
+        };
+        render();
+        wrap.classList.add('open');
+    }
+
+    function syncReaderBar(ctx) {
+        const bar = document.getElementById('md-rbar');
+        if (!bar) return;
+        const c = ctx || chapterContext();
+        const ser = $('[data-k="series"]', bar);
+        if (ser && c.seriesUrl) ser.setAttribute('href', c.seriesUrl);
+        const b = $('.md-rb-title b', bar);
+        const ch = $('.md-rb-chap', bar);
+        if (b && c.series) b.textContent = toTitleCase(c.series);
+        if (ch) ch.textContent = c.label || (c.num ? 'Chapter ' + c.num : 'Chapters');
+    }
+
+    function buildReaderBar(ctx) {
+        if (document.getElementById('md-rbar') || !document.body) { syncReaderBar(ctx); return; }
+        const bar = document.createElement('div');
+        bar.id = 'md-rbar';
+        bar.innerHTML =
+            '<div class="md-rb-left">' +
+                '<a class="md-rb-btn" data-k="home" href="/" title="Home">' + ICON.home + '<span class="md-rb-lbl">Home</span></a>' +
+                '<a class="md-rb-btn" data-k="series" href="#" title="Series page">' + ICON.list + '<span class="md-rb-lbl">Series</span></a>' +
+                '<button type="button" class="md-rb-btn" data-k="library" title="Library & Backups">' + ICON.bookmark + '<span class="md-rb-lbl">Library</span></button>' +
+            '</div>' +
+            '<div class="md-rb-title"><b></b><button type="button" class="md-rb-chap" title="Switch chapter (C)"></button></div>' +
+            '<div class="md-rb-right">' +
+                '<button type="button" class="md-rb-btn" data-k="comments" title="Jump to comments">' + ICON.chat + '<span class="md-rb-lbl">Comments</span></button>' +
+                '<button type="button" class="md-rb-btn" data-k="settings" title="Reader settings">' + ICON.gear + '<span class="md-rb-lbl">Settings</span></button>' +
+            '</div>';
+        document.body.appendChild(bar);
+        $('[data-k="library"]', bar).addEventListener('click', () => openLibraryModal());
+        $('[data-k="comments"]', bar).addEventListener('click', () => {
+            const target = $('#cw-comments') || $('#discuscontainer') || $('#comments-section');
+            if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            else toast('No comments section on this page');
+        });
+        $('[data-k="settings"]', bar).addEventListener('click', () => openSettingsModal());
+        $('.md-rb-chap', bar).addEventListener('click', () => toggleChapterModal());
+        syncReaderBar(ctx);
+    }
+
     function buildDock(ctx) {
         if (reader.dock) return;
         const d = reader.dock = document.createElement('div');
         d.id = 'md-dock';
         const btn = (act, icon, title, label) =>
             `<button type="button" data-act="${act}" title="${title}" aria-label="${title}">${icon}${label ? `<span class="md-lbl">${label}</span>` : ''}</button>`;
+        const swapBtn = (act, icA, icB, title) =>
+            `<button type="button" data-act="${act}" title="${title}" aria-label="${title}"><span class="md-ic-swap"><span class="ic-a">${icA}</span><span class="ic-b">${icB}</span></span></button>`;
         d.innerHTML =
-            btn('prev', ICON.prev, 'Previous chapter (←)') + btn('next', ICON.next, 'Next chapter (→)') +
+            btn('prev', ICON.prev, 'Previous chapter (←)') +
+            swapBtn('chapters', ICON.list, ICON.stop, 'Chapter list (C)') +
+            btn('next', ICON.next, 'Next chapter (→)') +
             '<span class="md-sep"></span>' +
             btn('zoom-out', ICON.minus, 'Zoom out (-)') +
             '<button type="button" class="md-zoom" data-act="zoom-reset" title="Reset zoom (0)" aria-label="Reset zoom">100%</button>' +
             btn('zoom-in', ICON.plus, 'Zoom in (+)') +
+            swapBtn('stretch', ICON.stretch, ICON.shrinkW, 'Stretch to fit width') +
             '<span class="md-sep"></span>' +
+            swapBtn('autoscroll', ICON.scroll, ICON.pause, 'Auto-scroll (P)') +
+            swapBtn('fullscreen', ICON.expand, ICON.compress, 'Fullscreen (F)') +
             btn('bg', ICON.bg, 'Background colour (B)') +
             btn('mirror', ICON.refresh, 'Images not loading? Switch mirror') +
             '<button type="button" class="md-dl" data-act="download"></button>' +
             btn('top', ICON.up, 'Back to top');
-        const srcSel = $('.chapters-nav select');
-        if (srcSel && srcSel.options.length > 1) {
-            const cs = document.createElement('select');
-            cs.className = 'md-chap'; cs.title = 'Jump to chapter'; cs.setAttribute('aria-label', 'Jump to chapter');
-            cs.innerHTML = srcSel.innerHTML;
-            cs.value = srcSel.value;
-            cs.addEventListener('change', () => { if (cs.value) location.href = cs.value; });
-            $('[data-act="next"]', d).after(cs);
-        }
         document.body.appendChild(d);
 
         reader.dl = $('.md-dl', d);
         setDl('idle', 'CBZ');
         $('[data-act="prev"]', d).disabled = !ctx.prev;
         $('[data-act="next"]', d).disabled = !ctx.next;
+        applyStretch(store.get('stretch', false), false);
+        syncFullscreenBtn();
 
         d.addEventListener('click', e => {
             const b = e.target.closest('button[data-act]');
             if (!b || b.disabled) return;
             switch (b.dataset.act) {
-                case 'prev': location.href = ctx.prev; break;
-                case 'next': location.href = ctx.next; break;
+                case 'prev': if (ctx.prev) location.href = ctx.prev; break;
+                case 'chapters': toggleChapterModal(); break;
+                case 'next': if (ctx.next) location.href = ctx.next; break;
                 case 'zoom-out': stepZoom(-1); break;
                 case 'zoom-in': stepZoom(1); break;
                 case 'zoom-reset': applyZoom(1); break;
+                case 'stretch': applyStretch(root.dataset.mdStretch !== '1'); break;
+                case 'autoscroll': setAutoScroll(!autoScrollRaf); break;
+                case 'fullscreen': toggleFullscreen(); break;
                 case 'bg': cycleBg(); break;
                 case 'mirror': switchMirror(); break;
-                case 'series': location.href = ctx.seriesUrl; break;
+                case 'series': if (ctx.seriesUrl) location.href = ctx.seriesUrl; break;
                 case 'download': toggleDownload(); break;
                 case 'top': scrollTo({ top: 0, behavior: 'smooth' }); break;
             }
@@ -7476,6 +7971,9 @@
             else if (e.key === '+' || e.key === '=') stepZoom(1);
             else if (e.key === '0') applyZoom(1);
             else if (e.key === 'b' || e.key === 'B') cycleBg();
+            else if (e.key === 'p' || e.key === 'P') setAutoScroll(!autoScrollRaf);
+            else if (e.key === 'f' || e.key === 'F') toggleFullscreen();
+            else if (e.key === 'c' || e.key === 'C') toggleChapterModal();
         }, true);
     }
 
@@ -7488,7 +7986,9 @@
             applyZoom(store.get('zoom', 1));
         }
         navButtons(ctx);
+        buildReaderBar(ctx);
         buildDock(ctx);
+        setupProgressRail();
         saveContinueReading();
     }
 
@@ -7866,13 +8366,14 @@
      *  dock hidden until you tap the page; header hides while reading down
      * ==================================================================== */
     const TAP_IGNORE = 'a, button, input, select, textarea, label, summary, details, dialog, iframe, [role="button"], ' +
-        '#md-dock, #md-np, #md-mode, #md-toast, #md-lock, #md-scrim, #md-bg, #menu, #forced-Search, ' +
+        '#md-dock, #md-rbar, #md-progress, .md-modal-backdrop, #md-np, #md-mode, #md-toast, #md-lock, #md-scrim, #md-bg, #menu, #forced-Search, ' +
         '#cw-comments, #comments-section, nav, header';
 
     function headerAutoHide() {
         if (!CONFIG.readerHeaderAutoHide) return;
         let last = scrollY;
         addEventListener('scroll', () => {
+            if (PAGE() === 'chapter' && !isNovelChapter()) return;
             const y = scrollY, dy = y - last;
             if (Math.abs(dy) < 6) return;
             last = y;
@@ -7887,10 +8388,16 @@
         const isBusy = () => !!(busy && busy());
         const shown = () => !dock.classList.contains('hide');
         let openY = scrollY, last = scrollY;
-        const show = on => { dock.classList.toggle('hide', !on); document.documentElement.classList.toggle('md-chrome-on', on); if (on) openY = scrollY; };
+        const show = on => {
+            dock.classList.toggle('hide', !on);
+            document.documentElement.classList.toggle('md-chrome-on', on);
+            if (on) { delete root.dataset.mdNavhide; openY = scrollY; }
+            else { root.dataset.mdNavhide = '1'; }
+        };
 
         if (tapMode) {
             dock.classList.add('hide');
+            root.dataset.mdNavhide = '1';
             document.addEventListener('click', e => {
                 if (e.button !== 0) return;
                 const t = e.target;
@@ -8045,7 +8552,7 @@
             purgeMembershipPopup();
         }
         // ignore our own widgets (progress text updates etc.) so they don't re-trigger a full pass
-        if (muts.every(m => { const el = m.target.nodeType === 1 ? m.target : m.target.parentElement; return el && el.closest('#md-hero, #md-continue-reading, #md-dock, #md-toast, #md-scrim, #md-sel-bar, .md-modal-backdrop'); })) return;
+        if (muts.every(m => { const el = m.target.nodeType === 1 ? m.target : m.target.parentElement; return el && el.closest('#md-hero, #md-continue-reading, #md-dock, #md-rbar, #md-progress, #md-toast, #md-scrim, #md-sel-bar, .md-modal-backdrop'); })) return;
         schedule();
     }).observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
 })();
