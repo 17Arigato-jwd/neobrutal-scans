@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         DemonicScans Neobrutalism + De-bloat
 // @namespace    https://github.com/17Arigato-jwd/neobrutal-scans
-// @version      2026-11-28.4
+// @version      2026-11-29.1
 // @description  Neobrutalist skin for DemonicScans (comic + novel sides): removes ads/popups/account UI/community links, comic<->novel switch, novel reader formatting, adds reader tools (zoom, background, .cbz download) and multi-chapter select + zip download.
 // @author       17Arigato-jwd
 // @homepageURL  https://github.com/17Arigato-jwd/neobrutal-scans
@@ -3407,9 +3407,70 @@
             font: 800 11.5px/1.2 'JetBrains Mono', monospace;
         }
         .md-picker-cb { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
+        /* Fix inner orange box on Continue Reading h2.section-title */
+        #md-continue-reading .section-title,
+        #md-continue-reading .section-title span {
+            background: transparent !important;
+            border: none !important;
+            box-shadow: none !important;
+            padding: 0 !important;
+            margin: 0 !important;
+        }
+        /* Wider, cleaner Library modal with single-row scrollable tabs & pinned footer */
+        #md-lib-modal .md-modal { width: min(760px, 94vw) !important; }
+        .md-lib-tabs-bar {
+            display: flex;
+            flex-wrap: nowrap;
+            gap: 8px;
+            overflow-x: auto;
+            padding: 10px 16px;
+            background: var(--card);
+            border-bottom: 2px solid var(--bd);
+            scrollbar-width: none;
+            flex-shrink: 0;
+        }
+        .md-lib-tabs-bar::-webkit-scrollbar { display: none; }
+        .md-lib-tabs-bar .md-lib-tab { flex: 0 0 auto; white-space: nowrap; }
+        .md-modal-ft {
+            padding: 12px 16px;
+            background: var(--bg);
+            border-top: var(--bw) solid var(--bd);
+            flex-shrink: 0;
+        }
+        #md-lib-modal .md-lib-grid {
+            grid-template-columns: repeat(auto-fill, minmax(138px, 1fr)) !important;
+            gap: 12px !important;
+        }
+        /* Shimmer cover loader + monogram fallback */
+        .md-cov-ph {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font: 900 26px/1 'JetBrains Mono', monospace;
+            color: var(--muted);
+            letter-spacing: 0.06em;
+            opacity: 0.65;
+        }
+        .md-lib-thumb { position: relative; }
+        .is-loading-cov::after {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(100deg, transparent 20%, rgba(255,255,255,0.14) 50%, transparent 80%);
+            background-size: 220% 100%;
+            animation: mdCovShimmer 1.15s ease-in-out infinite;
+            pointer-events: none;
+        }
+        @keyframes mdCovShimmer {
+            0% { background-position: 120% 0; }
+            100% { background-position: -120% 0; }
+        }
+        @media (prefers-reduced-motion: reduce) { .is-loading-cov::after { animation: none; } }
         @media (max-width: 768px) {
             .md-modal-backdrop { align-items: flex-end; padding: 0; }
-            .md-modal { width: 100%; max-height: 86vh; border-radius: 14px 14px 0 0 !important; border-bottom: none !important; }
+            .md-modal, #md-lib-modal .md-modal { width: 100% !important; max-height: 88vh; border-radius: 14px 14px 0 0 !important; border-bottom: none !important; }
             #md-continue-reading .md-cr-card { flex: 0 0 148px !important; width: 148px !important; }
         }
 
@@ -5705,6 +5766,58 @@
         }
     }
 
+    const coverFetchTried = new Set();
+    const coverQueue = [];
+    let coverActive = 0;
+
+    function resolveMissingCover(slug, seriesUrl, thumbEl) {
+        if (!slug || !seriesUrl || coverFetchTried.has(slug)) return;
+        coverFetchTried.add(slug);
+        coverQueue.push({ slug, seriesUrl, thumbEl });
+        drainCoverQueue();
+    }
+
+    function drainCoverQueue() {
+        while (coverActive < 3 && coverQueue.length) {
+            const job = coverQueue.shift();
+            coverActive++;
+            fetch(job.seriesUrl, { credentials: 'same-origin' })
+                .then(r => r.ok ? r.text() : '')
+                .then(html => {
+                    if (!html) return;
+                    const doc = new DOMParser().parseFromString(html, 'text/html');
+                    const og = doc.querySelector('meta[property="og:image"]')?.getAttribute('content') || '';
+                    const img = doc.querySelector('#manga-info-container img, #manga-page img');
+                    const src = og || img?.getAttribute('data-src') || img?.getAttribute('src') || '';
+                    if (src && !src.startsWith('data:')) {
+                        const resolved = new URL(src, location.origin).href;
+                        saveCover(job.slug, resolved);
+                        $$(`[data-cov-slug="${CSS.escape(job.slug)}"]`).forEach(el => {
+                            el.classList.remove('is-loading-cov');
+                            let im = el.querySelector('img');
+                            if (!im) {
+                                im = document.createElement('img');
+                                im.className = el.classList.contains('md-cr-thumb-wrap') ? 'md-cr-img' : '';
+                                im.loading = 'lazy';
+                                im.decoding = 'async';
+                                el.prepend(im);
+                            }
+                            im.src = resolved;
+                        });
+                    } else {
+                        $$(`[data-cov-slug="${CSS.escape(job.slug)}"]`).forEach(el => el.classList.remove('is-loading-cov'));
+                    }
+                })
+                .catch(() => {
+                    $$(`[data-cov-slug="${CSS.escape(job.slug)}"]`).forEach(el => el.classList.remove('is-loading-cov'));
+                })
+                .finally(() => {
+                    coverActive--;
+                    drainCoverQueue();
+                });
+        }
+    }
+
     function migrateLegacyCrCookie() {
         if (localStorage.getItem('md-cr-migrated') === '1') return;
         const legacy = getCrCookie();
@@ -5875,8 +5988,8 @@
             const escA = s => String(s || '').replace(/"/g, '&quot;');
             return `<div class="md-cr-card" data-slug="${escA(item.slug)}">
                 <button type="button" class="md-cr-rm" data-rm="${escA(item.slug)}" title="Remove from Continue Reading" aria-label="Remove">&times;</button>
-                <a href="${escA(resumeHref)}" class="md-cr-thumb-wrap" title="${escA(displayTitle)}">
-                    ${coverSrc ? `<img src="${escA(coverSrc)}" alt="${escA(displayTitle)}" loading="lazy" decoding="async" class="md-cr-img">` : ''}
+                <a href="${escA(resumeHref)}" class="md-cr-thumb-wrap${coverSrc ? '' : ' is-loading-cov'}" data-cov-slug="${escA(item.slug)}" title="${escA(displayTitle)}">
+                    ${coverSrc ? `<img src="${escA(coverSrc)}" alt="${escA(displayTitle)}" loading="lazy" decoding="async" class="md-cr-img">` : `<span class="md-cov-ph">${esc(displayTitle.slice(0, 2).toUpperCase())}</span>`}
                     <div class="md-cr-progress"><div class="md-cr-bar" style="width:${pct}%"></div></div>
                 </a>
                 <div class="md-cr-body">
@@ -5907,6 +6020,9 @@
             }
         }
 
+        items.slice(0, 16).forEach(it => {
+            if (!it.cover && !covers[it.slug] && it.seriesUrl) resolveMissingCover(it.slug, it.seriesUrl);
+        });
         const crWrap = $('.md-cr-wrap', sec);
         const crTrack = $('.md-cr-track', sec);
         if (crWrap && crTrack) {
@@ -6035,7 +6151,7 @@
                 return `<div class="md-lib-item">
                     <button type="button" class="md-cr-rm" data-rm="${escA(it.slug)}" title="Remove from list">&times;</button>
                     <a href="${escA(href)}" style="text-decoration:none;color:inherit">
-                        <div class="md-lib-thumb">${img ? `<img src="${escA(img)}" alt="" loading="lazy">` : ''}</div>
+                        <div class="md-lib-thumb${img ? '' : ' is-loading-cov'}" data-cov-slug="${escA(it.slug)}">${img ? `<img src="${escA(img)}" alt="" loading="lazy">` : `<span class="md-cov-ph">${esc((it.title || it.slug).slice(0, 2).toUpperCase())}</span>`}</div>
                         <div class="md-lib-info">${esc(it.title || it.slug)}</div>
                     </a>
                 </div>`;
@@ -6047,15 +6163,20 @@
                     <button type="button" class="md-lib-tab md-lib-bkp-btn" aria-label="Reading backups" data-md-reading-backups>Backups</button>
                     <button type="button" class="md-modal-close" aria-label="Close">${ICON.stop}</button>
                 </div>
+                <div class="md-lib-tabs-bar">${tabsHtml}</div>
                 <div class="md-modal-bd">
-                    <div class="md-lib-tabs">${tabsHtml}</div>
                     <div class="md-lib-grid">${gridHtml}</div>
+                </div>
+                <div class="md-modal-ft">
                     <div class="md-lib-new-row">
                         <input type="text" class="md-search-input" placeholder="Create custom list…">
                         <button type="button">Create</button>
                     </div>
                 </div>
             </div>`;
+            items.forEach(it => {
+                if (!it.cover && !covers[it.slug] && it.url) resolveMissingCover(it.slug, it.url);
+            });
             const dlg = $('.md-modal', wrap);
             if (dlg) dlg.addEventListener('reading-library-updated', () => {
                 render();

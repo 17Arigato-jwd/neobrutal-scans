@@ -117,5 +117,74 @@ const tachibk = (() => {
         return backup;
     }
 
-    return { read };
+    const utf8Bytes = s => {
+        if (typeof TextEncoder === 'function') return new TextEncoder().encode(String(s));
+        const str = unescape(encodeURIComponent(String(s)));
+        const out = new Uint8Array(str.length);
+        for (let i = 0; i < str.length; i++) out[i] = str.charCodeAt(i);
+        return out;
+    };
+
+    function encodeVarint(value) {
+        let v = BigInt.asUintN(64, BigInt(value));
+        const out = [];
+        while (v >= 128n) {
+            out.push(Number((v & 127n) | 128n));
+            v >>= 7n;
+        }
+        out.push(Number(v));
+        return out;
+    }
+
+    function encodeMessage(obj, schema = 'backup') {
+        const chunks = [];
+        const fields = schemas[schema];
+        for (const [numStr, [name, type, repeated]] of Object.entries(fields)) {
+            const val = obj?.[name];
+            if (val === undefined || val === null) continue;
+            const list = repeated ? (Array.isArray(val) ? val : []) : [val];
+            const num = Number(numStr);
+            const numeric = type === 'id' || type === 'int' || type === 'bool';
+            const tag = encodeVarint((num << 3) | (numeric ? 0 : 2));
+            for (const item of list) {
+                if (item === undefined || item === null) continue;
+                if (type === 'bool') {
+                    if (!item) continue;
+                    chunks.push(new Uint8Array(tag), new Uint8Array([1]));
+                } else if (type === 'id' || type === 'int') {
+                    const n = BigInt(item);
+                    if (!repeated && n === 0n && name !== 'source' && name !== 'order') continue;
+                    chunks.push(new Uint8Array(tag), new Uint8Array(encodeVarint(n)));
+                } else if (type === 'text') {
+                    if (!item) continue;
+                    const bytes = utf8Bytes(String(item));
+                    chunks.push(new Uint8Array(tag), new Uint8Array(encodeVarint(bytes.length)), bytes);
+                } else if (type === 'memo') {
+                    const bytes = utf8Bytes(JSON.stringify(item));
+                    chunks.push(new Uint8Array(tag), new Uint8Array(encodeVarint(bytes.length)), bytes);
+                } else {
+                    const bytes = encodeMessage(item, type);
+                    chunks.push(new Uint8Array(tag), new Uint8Array(encodeVarint(bytes.length)), bytes);
+                }
+            }
+        }
+        let total = 0;
+        for (const c of chunks) total += c.length;
+        const out = new Uint8Array(total);
+        let offset = 0;
+        for (const c of chunks) { out.set(c, offset); offset += c.length; }
+        return out;
+    }
+
+    async function write(backup) {
+        if (typeof CompressionStream !== 'function') throw new Error('This browser cannot compress .tachibk backups.');
+        const raw = encodeMessage(backup, 'backup');
+        const stream = new Blob([raw]).stream().pipeThrough(new CompressionStream('gzip'));
+        const gz = await new Response(stream).arrayBuffer();
+        return new Blob([gz], { type: 'application/octet-stream' });
+    }
+
+    return { read, write };
 })();
+
+'use strict';

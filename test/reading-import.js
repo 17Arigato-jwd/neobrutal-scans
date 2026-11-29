@@ -11,7 +11,7 @@ const source = name => fs.readFileSync(path.join(__dirname, '..', 'src', name + 
 const { tachibk, readingImport, nativeReadingImport, readingBackup } = vm.runInNewContext(
     [source('tachibk'), source('reading-import'), source('reading-import-native'), source('reading-backup'),
         '({ tachibk, readingImport, nativeReadingImport, readingBackup })'].join('\n'),
-    { TextDecoder, DecompressionStream, Uint8Array, URL, URLSearchParams, Blob },
+    { TextDecoder, TextEncoder, DecompressionStream, CompressionStream, Uint8Array, URL, URLSearchParams, Blob, Response },
 );
 
 function varint(value) {
@@ -284,4 +284,20 @@ test('exports current MangaRead membership and keeps imported chapter detail for
     assert.equal(entries.length, 1);
     assert.deepEqual(entries[0].categories, ['Weekly']);
     assert.equal(entries[0].chapters[0].pct, 23);
+});
+
+test('exports Demonic Scans and MangaRead library and history into a compressed .tachibk backup', async () => {
+    const imported = [{
+        key: 'example-series', url: '/manga/example-series', title: 'Example Title', favorite: true,
+        categories: ['Currently Reading'], chapters: [{ url: '/title/example-series/chapter/1', name: 'Chapter 1', read: true, lastRead: 1700000000000 }],
+    }];
+    const library = { 'Currently Reading': [{ slug: 'example-series', url: '/manga/example-series', title: 'Example Title' }] };
+    const tachibkFile = await readingBackup.createTachibk('demonicscans', imported, 'https://demonicscans.org',
+        key => key === 'md-library' ? JSON.stringify(library) : null);
+    assert.equal(tachibkFile.type, 'application/octet-stream');
+    const decoded = await tachibk.read(tachibkFile);
+    assert.equal(decoded.manga.length, 1);
+    assert.equal(decoded.manga[0].title, 'Example Title');
+    assert.equal(decoded.manga[0].url, '/manga/example-series');
+    assert.equal(decoded.categories[0].name, 'Currently Reading');
 });

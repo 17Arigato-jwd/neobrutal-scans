@@ -147,8 +147,77 @@
             return backup;
         }
 
-        return { read };
+        const utf8Bytes = s => {
+            if (typeof TextEncoder === 'function') return new TextEncoder().encode(String(s));
+            const str = unescape(encodeURIComponent(String(s)));
+            const out = new Uint8Array(str.length);
+            for (let i = 0; i < str.length; i++) out[i] = str.charCodeAt(i);
+            return out;
+        };
+
+        function encodeVarint(value) {
+            let v = BigInt.asUintN(64, BigInt(value));
+            const out = [];
+            while (v >= 128n) {
+                out.push(Number((v & 127n) | 128n));
+                v >>= 7n;
+            }
+            out.push(Number(v));
+            return out;
+        }
+
+        function encodeMessage(obj, schema = 'backup') {
+            const chunks = [];
+            const fields = schemas[schema];
+            for (const [numStr, [name, type, repeated]] of Object.entries(fields)) {
+                const val = obj?.[name];
+                if (val === undefined || val === null) continue;
+                const list = repeated ? (Array.isArray(val) ? val : []) : [val];
+                const num = Number(numStr);
+                const numeric = type === 'id' || type === 'int' || type === 'bool';
+                const tag = encodeVarint((num << 3) | (numeric ? 0 : 2));
+                for (const item of list) {
+                    if (item === undefined || item === null) continue;
+                    if (type === 'bool') {
+                        if (!item) continue;
+                        chunks.push(new Uint8Array(tag), new Uint8Array([1]));
+                    } else if (type === 'id' || type === 'int') {
+                        const n = BigInt(item);
+                        if (!repeated && n === 0n && name !== 'source' && name !== 'order') continue;
+                        chunks.push(new Uint8Array(tag), new Uint8Array(encodeVarint(n)));
+                    } else if (type === 'text') {
+                        if (!item) continue;
+                        const bytes = utf8Bytes(String(item));
+                        chunks.push(new Uint8Array(tag), new Uint8Array(encodeVarint(bytes.length)), bytes);
+                    } else if (type === 'memo') {
+                        const bytes = utf8Bytes(JSON.stringify(item));
+                        chunks.push(new Uint8Array(tag), new Uint8Array(encodeVarint(bytes.length)), bytes);
+                    } else {
+                        const bytes = encodeMessage(item, type);
+                        chunks.push(new Uint8Array(tag), new Uint8Array(encodeVarint(bytes.length)), bytes);
+                    }
+                }
+            }
+            let total = 0;
+            for (const c of chunks) total += c.length;
+            const out = new Uint8Array(total);
+            let offset = 0;
+            for (const c of chunks) { out.set(c, offset); offset += c.length; }
+            return out;
+        }
+
+        async function write(backup) {
+            if (typeof CompressionStream !== 'function') throw new Error('This browser cannot compress .tachibk backups.');
+            const raw = encodeMessage(backup, 'backup');
+            const stream = new Blob([raw]).stream().pipeThrough(new CompressionStream('gzip'));
+            const gz = await new Response(stream).arrayBuffer();
+            return new Blob([gz], { type: 'application/octet-stream' });
+        }
+
+        return { read, write };
     })();
+
+    'use strict';
 
     'use strict';
 
@@ -352,6 +421,8 @@
 
     'use strict';
 
+    'use strict';
+
     const nativeReadingImport = (() => {
         function latestChapter(entry) {
             return entry.chapters.reduce((latest, chapter) =>
@@ -403,7 +474,7 @@
                 }
                 if (libraryChanged) changes.set(listsKey, library);
                 if (history !== oldHistory) changes.set(historyKey, history);
-            } else if (site === 'mangaread') {
+            } else if (site === 'mangaread' || site === 'demonicscans') {
                 const libraryKey = 'md-library', historyKey = 'md-history';
                 const library = read(libraryKey, { 'Currently Reading': [], 'Plan to Read': [], Completed: [] });
                 let history = read(historyKey, []);
@@ -411,7 +482,7 @@
                 let libraryChanged = false;
                 for (const entry of entries) {
                     const slug = entry.key.toLowerCase();
-                    const url = new URL(entry.url + '/', origin).href;
+                    const url = new URL(site === 'mangaread' ? entry.url + '/' : entry.url, origin).href;
                     const chapter = latestChapter(entry);
                     const chapterUrl = chapter ? new URL(chapter.url, origin).href : '';
                     if (chapter) history = mergeHistory(history, {
@@ -435,7 +506,7 @@
         }
 
         function collect(site, origin, get) {
-            if (site !== 'comix' && site !== 'mangaread') return [];
+            if (site !== 'comix' && site !== 'mangaread' && site !== 'demonicscans') return [];
             const comix = site === 'comix';
             const library = JSON.parse((comix ? get('md-comix-lists') ?? get('nb-comix:lists') : get('md-library')) ?? 'null');
             const history = JSON.parse((comix ? get('md-comix-history') ?? get('nb-comix:history') : get('md-history')) ?? '[]');
@@ -495,6 +566,8 @@
 
     'use strict';
 
+    'use strict';
+
     const readingBackup = (() => {
         const format = 'neobrutal-scans-reading';
         const maxBytes = 16 * 1024 * 1024;
@@ -542,7 +615,7 @@
 
         function create(site, entries, origin, get) {
             const current = nativeReadingImport.collect(site, origin, get);
-            const native = site === 'comix' || site === 'mangaread';
+            const native = site === 'comix' || site === 'mangaread' || site === 'demonicscans';
             const identity = url => site === 'comix' ? url.split('/').pop().split('-')[0] : url.toLowerCase();
             const membership = new Map(current.filter(item => item.favorite).map(item => [identity(item.url), item]));
             const nativePaths = new Map(current.map(item => [identity(item.url), item.url]));
@@ -563,8 +636,53 @@
             return file;
         }
 
-        return { read, create };
+        async function createTachibk(site, entries, origin, get) {
+            const jsonBlob = create(site, entries, origin, get);
+            const data = JSON.parse(await jsonBlob.text());
+            const siteCfg = readingImport.sites[site];
+            const sourceId = siteCfg.ids[0];
+            const sourceName = { asurascans: 'Asura Scans', comix: 'Comix', mangaread: 'MangaRead', demonicscans: 'Manga Demon' }[site] || site;
+            const catMap = new Map();
+            const manga = data.entries.map(entry => {
+                const catOrders = (entry.categories || []).filter(Boolean).map(name => {
+                    if (!catMap.has(name)) catMap.set(name, String(catMap.size));
+                    return catMap.get(name);
+                });
+                const chapters = (entry.chapters || []).map(ch => ({
+                    url: ch.url,
+                    name: ch.name || 'Chapter',
+                    scanlator: ch.scanlator || '',
+                    read: !!ch.read,
+                    bookmark: !!ch.bookmark,
+                    page: Number.isSafeInteger(ch.page) && ch.page >= 0 ? ch.page : 0,
+                }));
+                const history = (entry.chapters || []).filter(ch => Number.isSafeInteger(ch.lastRead) && ch.lastRead > 0).map(ch => ({
+                    url: ch.url,
+                    lastRead: ch.lastRead,
+                    duration: Number.isSafeInteger(ch.duration) && ch.duration >= 0 ? ch.duration : 0,
+                }));
+                return {
+                    source: sourceId,
+                    url: entry.url,
+                    title: entry.title || entry.url,
+                    favorite: entry.favorite === true,
+                    addedAt: Number.isSafeInteger(entry.addedAt) && entry.addedAt > 0 ? entry.addedAt : 0,
+                    categories: catOrders,
+                    chapters,
+                    history,
+                };
+            });
+            const categories = [...catMap].map(([name, order]) => ({ name, order }));
+            const sources = [{ name: sourceName, id: sourceId }];
+            const file = await tachibk.write({ manga, categories, sources });
+            if (file.size > maxBytes) throw new Error('The .tachibk backup exceeds 16 MiB.');
+            return file;
+        }
+
+        return { read, create, createTachibk };
     })();
+
+    'use strict';
 
     'use strict';
 
@@ -690,6 +808,8 @@
 
     'use strict';
 
+    'use strict';
+
     const readingResumePages = {
         asurascans: 'img[data-page-index]',
         comix: '.rpage-main .rpage-page[data-page]',
@@ -768,9 +888,33 @@
             .action-row, footer { display:flex; align-items:center; justify-content:space-between; gap:.75rem; padding:1rem 0; }
             .action-row + .action-row { border-top:1px solid color-mix(in srgb,currentColor 25%,transparent); }
             .action-row small { display:block; font-size:.8rem; margin-top:.2rem; }
-            footer { justify-content:flex-end; } select { margin:.75rem; max-width:90%; }
+            footer { justify-content:flex-end; gap:.6rem; position:sticky; bottom:0; background:var(--backup-paper); border-top:2px solid var(--backup-line); padding:.85rem 1.25rem; }
+            .frame { display:flex; flex-direction:column; max-height:84dvh; overflow:hidden; }
+            .frame header { flex-shrink:0; padding:.85rem 1.15rem; }
+            .frame h2 { font-size:clamp(1rem, 2.2vw, 1.18rem); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+            .body { flex:1 1 auto; overflow-y:auto; padding:1rem 1.15rem; }
+            .entries { display:flex; flex-direction:column; gap:.65rem; margin-top:.6rem; }
+            .entries > li { border:2px solid var(--backup-line); border-radius:10px; padding:.6rem .75rem; background:color-mix(in srgb, var(--backup-ink) 4%, var(--backup-paper)); box-shadow:2px 2px 0 var(--backup-line); }
+            .entries > li.pv-card { display:flex; align-items:flex-start; gap:.75rem; }
+            .pv-thumb { position:relative; flex:0 0 64px; width:64px; height:96px; border-radius:7px; border:2px solid var(--backup-line); overflow:hidden; background:color-mix(in srgb, var(--backup-ink) 10%, var(--backup-paper)); box-shadow:2px 2px 0 var(--backup-line); display:block; }
+            .pv-thumb img { position:relative; z-index:1; width:100%; height:100%; object-fit:cover; display:block; }
+            .pv-ph { position:absolute; inset:0; z-index:0; display:flex; align-items:center; justify-content:center; font:800 1rem/1 var(--backup-font); opacity:.6; }
+            .pv-thumb.is-loading::after { content:''; position:absolute; inset:0; z-index:2; background:linear-gradient(100deg, transparent 20%, rgba(255,255,255,.18) 50%, transparent 80%); background-size:220% 100%; animation:pvShim 1.1s ease-in-out infinite; pointer-events:none; }
+            @keyframes pvShim { 0% { background-position:120% 0; } 100% { background-position:-120% 0; } }
+            .pv-body { flex:1 1 auto; min-width:0; display:flex; flex-direction:column; gap:.35rem; }
+            .pv-title { display:block; font:800 .95rem/1.25 var(--f-body, sans-serif); text-decoration:none; color:var(--backup-ink); }
+            .pv-title:hover { text-decoration:underline; }
+            .pv-cats { display:flex; flex-wrap:wrap; gap:.35rem; }
+            .pv-cat { display:inline-block; padding:.15rem .45rem; border-radius:6px; border:1.5px solid var(--backup-line); background:var(--backup-paper); font:700 .72rem/1.2 var(--backup-font); }
+            .pv-resume { display:inline-flex; align-items:center; align-self:flex-start; margin-top:.15rem; padding:.28rem .65rem; border-radius:6px; border:2px solid var(--backup-line); background:var(--backup-accent); color:#000; box-shadow:2px 2px 0 var(--backup-line); font:800 .75rem/1.1 var(--backup-font); text-decoration:none; }
+            .pv-resume:hover { transform:translate(-1px, -1px); }
+            .export-btns { display:flex; flex-wrap:wrap; gap:.5rem; justify-content:flex-end; }
+            .status.is-loading { display:inline-flex; align-items:center; gap:.55rem; padding:.5rem .75rem; border:2px solid var(--backup-line); border-radius:8px; background:color-mix(in srgb, var(--backup-accent) 18%, var(--backup-paper)); font-weight:700; }
+            .status.is-loading::before { content:''; width:14px; height:14px; border:2.5px solid var(--backup-line); border-top-color:var(--backup-accent); border-radius:50%; animation:nbSpin .65s linear infinite; flex-shrink:0; }
+            @keyframes nbSpin { to { transform:rotate(360deg); } }
+            select { margin:.75rem; max-width:90%; }
             :host([data-md-library-page]) { display:block; max-width:62rem; margin:3vw auto; }
-            @media (prefers-reduced-motion: reduce) { button:hover:not(:disabled) { transform: none; } }
+            @media (prefers-reduced-motion: reduce) { button:hover:not(:disabled) { transform: none; } .status.is-loading::before { animation:none; } }
         `;
         shadow.append(style);
         function element(parent, tag, label) {
@@ -792,13 +936,88 @@
             if (typeof path === 'string' && /^\/(?![\/\\])/.test(path) && !/[\\\s]/.test(path)) node.href = location.origin + path;
             return node;
         }
+        const pvCoverTried = new Set();
+        const pvCoverQueue = [];
+        let pvCoverActive = 0;
+        function readCoverCache() {
+            try { const c = JSON.parse(localStorage.getItem('md-covers') || '{}'); return c && typeof c === 'object' ? c : {}; }
+            catch { return {}; }
+        }
+        function writeCoverCache(slug, url) {
+            if (!slug || !url) return;
+            try {
+                const c = readCoverCache();
+                if (c[slug] === url) return;
+                c[slug] = url;
+                localStorage.setItem('md-covers', JSON.stringify(c));
+            } catch {}
+        }
+        function drainPvCovers() {
+            while (pvCoverActive < 3 && pvCoverQueue.length) {
+                const job = pvCoverQueue.shift();
+                if (!job.thumb.isConnected) continue;
+                pvCoverActive++;
+                fetch(job.url, { credentials: 'same-origin' })
+                    .then(r => r.ok ? r.text() : '')
+                    .then(html => {
+                        if (!html || !job.thumb.isConnected) return;
+                        const doc = new DOMParser().parseFromString(html, 'text/html');
+                        const og = doc.querySelector('meta[property="og:image"]')?.getAttribute('content') || '';
+                        const im = doc.querySelector('#manga-info-container img, #manga-page img, .summary_image img');
+                        const src = og || im?.getAttribute('data-src') || im?.getAttribute('src') || '';
+                        if (src && !src.startsWith('data:')) {
+                            const resolved = new URL(src, location.origin).href;
+                            writeCoverCache(job.slug, resolved);
+                            job.thumb.classList.remove('is-loading');
+                            job.thumb.querySelectorAll('.pv-ph').forEach(p => p.remove());
+                            const img = document.createElement('img');
+                            img.src = resolved;
+                            img.alt = '';
+                            img.loading = 'lazy';
+                            job.thumb.prepend(img);
+                        } else {
+                            job.thumb.classList.remove('is-loading');
+                        }
+                    })
+                    .catch(() => { job.thumb.classList.remove('is-loading'); })
+                    .finally(() => { pvCoverActive--; drainPvCovers(); });
+            }
+        }
+
         function render(parent, entries) {
             parent.replaceChildren();
             const list = element(parent, 'ul');
             list.className = 'entries';
+            const isPreview = parent === results;
+            const coverCache = isPreview ? readCoverCache() : null;
             for (const entry of entries) {
                 const item = element(list, 'li');
-                const titleLink = link(item, entry.url, entry.title);
+                let target = item;
+                if (isPreview) {
+                    item.className = 'pv-card';
+                    const slug = (entry.key || entry.url.split('/').filter(Boolean).pop() || '').toLowerCase();
+                    const cached = (entry.cover && /^https?:/i.test(entry.cover) ? entry.cover : '') || (coverCache && coverCache[slug]) || '';
+                    const thumb = link(item, entry.url, '');
+                    thumb.className = 'pv-thumb' + (cached ? '' : ' is-loading');
+                    if (cached) {
+                        const cover = document.createElement('img');
+                        cover.src = cached;
+                        cover.alt = '';
+                        cover.loading = 'lazy';
+                        thumb.append(cover);
+                    } else {
+                        const ph = element(thumb, 'span', (entry.title || '?').slice(0, 2).toUpperCase());
+                        ph.className = 'pv-ph';
+                        if (entry.url && /^\/(?![\/\\])/.test(entry.url) && !pvCoverTried.has(slug)) {
+                            pvCoverTried.add(slug);
+                            pvCoverQueue.push({ slug, url: location.origin + entry.url, thumb });
+                        }
+                    }
+                    target = element(item, 'div');
+                    target.className = 'pv-body';
+                }
+                const titleLink = link(target, entry.url, entry.title);
+                if (isPreview) titleLink.className = 'pv-title';
                 if (parent === books && entry.cover && /^https?:/i.test(entry.cover)) {
                     const cover = document.createElement('img');
                     cover.src = entry.cover;
@@ -806,14 +1025,26 @@
                     cover.loading = 'lazy';
                     titleLink.prepend(cover);
                 }
-                if (entry.favorite) element(item, 'span', entry.categories.join(' / ') || 'Library');
+                if (entry.favorite) {
+                    if (isPreview) {
+                        const cats = element(target, 'div');
+                        cats.className = 'pv-cats';
+                        for (const name of (entry.categories.length ? entry.categories : ['Library'])) {
+                            const chip = element(cats, 'span', name);
+                            chip.className = 'pv-cat';
+                        }
+                    } else {
+                        element(target, 'span', entry.categories.join(' / ') || 'Library');
+                    }
+                }
                 if (!entry.chapters.length) continue;
-                const details = element(item, 'details');
+                const details = element(target, 'details');
                 const history = entry.chapters.filter(chapter => chapter.lastRead).sort((a, b) => b.lastRead - a.lastRead);
                 if (history.length) {
                     const chapter = history[0];
                     const resume = !chapter.read && chapter.page > 0 ? '#neobrutal-page=' + chapter.page : '';
-                    link(item, chapter.url + resume, 'Continue reading');
+                    const resLink = link(target, chapter.url + resume, 'Continue reading');
+                    if (isPreview) resLink.className = 'pv-resume';
                 }
                 element(details, 'summary', entry.chapters.length + ' chapters with reading data');
                 const chapters = element(details, 'ul');
@@ -831,9 +1062,10 @@
                     }
                 });
             }
+            if (isPreview) drainPvCovers();
         }
 
-        const standalone = siteName === 'asurascans' || siteName === 'demonicscans';
+        const standalone = siteName === 'asurascans';
         const asuraPage = siteName === 'asurascans' && new URLSearchParams(location.search).has('neobrutal-library');
         const dialog = element(shadow, standalone && !asuraPage ? 'dialog' : 'section');
         dialog.className = 'frame';
@@ -862,7 +1094,16 @@
             return element(row, 'button', action);
         }
         const choose = actionRow('Import a backup', '.tachibk or Neobrutal Scans JSON', 'Choose file');
-        const download = actionRow('Export this site’s data', 'Library and reading progress · JSON', 'Download JSON');
+        const downloadRow = element(actions, 'div');
+        downloadRow.className = 'action-row';
+        const downloadCopy = element(downloadRow, 'div');
+        element(downloadCopy, 'strong', 'Export this site’s data');
+        element(downloadCopy, 'small', 'Library and reading progress · JSON or .tachibk');
+        const exportBtns = element(downloadRow, 'div');
+        exportBtns.className = 'export-btns';
+        const download = element(exportBtns, 'button', 'Download JSON');
+        const downloadTachibk = element(exportBtns, 'button', 'Download .tachibk');
+        downloadTachibk.className = 'primary';
         const input = element(actions, 'input');
         input.type = 'file';
         input.hidden = true;
@@ -883,7 +1124,7 @@
         let pending;
         let selection = 0;
 
-        body.append(footer);
+        dialog.append(footer);
         let panel, trigger, contents, active = false;
         const names = { asurascans: 'Asura', demonicscans: 'Demonic', mangaread: 'MangaRead', comix: 'Comix' };
         function view(mode) {
@@ -964,6 +1205,10 @@
             active = true;
             showSaved();
         });
+        function setStatus(msg, loading = false) {
+            status.classList.toggle('is-loading', !!loading);
+            status.textContent = msg;
+        }
         download.addEventListener('click', () => {
             try {
                 const file = readingBackup.create(siteName, load(), location.origin, name => localStorage.getItem(name));
@@ -973,9 +1218,27 @@
                 anchor.download = `neobrutal-${siteName}-${new Date().toISOString().slice(0, 10)}.json`;
                 anchor.click();
                 setTimeout(() => URL.revokeObjectURL(url), 1000);
-                status.textContent = 'Reading backup downloaded.';
+                setStatus('JSON reading backup downloaded.');
             } catch {
-                status.textContent = 'Could not export the saved reading data.';
+                setStatus('Could not export the saved reading data.');
+            }
+        });
+        downloadTachibk.addEventListener('click', async () => {
+            downloadTachibk.disabled = true;
+            setStatus('Generating .tachibk backup…', true);
+            try {
+                const file = await readingBackup.createTachibk(siteName, load(), location.origin, name => localStorage.getItem(name));
+                const url = URL.createObjectURL(file);
+                const anchor = document.createElement('a');
+                anchor.href = url;
+                anchor.download = `neobrutal-${siteName}-${new Date().toISOString().slice(0, 10)}.tachibk`;
+                anchor.click();
+                setTimeout(() => URL.revokeObjectURL(url), 1000);
+                setStatus('.tachibk backup downloaded.');
+            } catch (err) {
+                setStatus('Could not export .tachibk backup. ' + (err?.message || ''));
+            } finally {
+                downloadTachibk.disabled = false;
             }
         });
         close.addEventListener('click', () => {
@@ -999,7 +1262,7 @@
             const file = input.files[0];
             input.value = '';
             if (!file) return;
-            status.textContent = 'Reading backup…';
+            setStatus('Reading backup…', true);
             try {
                 const pageLinks = siteName === 'asurascans'
                     ? [...document.querySelectorAll('a[href]')].map(anchor => anchor.href) : [];
@@ -1011,6 +1274,7 @@
                 const count = entries.length + (entries.length === 1 ? ' title' : ' titles');
                 title.textContent = count + ' ready for ' + names[siteName];
                 apply.textContent = 'Import ' + count;
+                status.classList.remove('is-loading');
                 status.textContent = [other && other + ' from other or unknown sources skipped',
                     unmatched && unmatched + ' unmatched titles', unmatchedChapters && unmatchedChapters + ' unmatched chapters'].filter(Boolean).join(' · ');
                 render(results, entries);
@@ -1019,7 +1283,7 @@
                 summary.textContent = 'Preview titles (' + entries.length + ')';
                 apply.hidden = !entries.length;
             } catch (error) {
-                if (current === selection && active) status.textContent = 'Could not open backup. ' + error.message;
+                if (current === selection && active) setStatus('Could not open backup. ' + error.message);
             }
         });
         apply.addEventListener('click', () => {

@@ -47,7 +47,7 @@ const readingBackup = (() => {
 
     function create(site, entries, origin, get) {
         const current = nativeReadingImport.collect(site, origin, get);
-        const native = site === 'comix' || site === 'mangaread';
+        const native = site === 'comix' || site === 'mangaread' || site === 'demonicscans';
         const identity = url => site === 'comix' ? url.split('/').pop().split('-')[0] : url.toLowerCase();
         const membership = new Map(current.filter(item => item.favorite).map(item => [identity(item.url), item]));
         const nativePaths = new Map(current.map(item => [identity(item.url), item.url]));
@@ -68,5 +68,50 @@ const readingBackup = (() => {
         return file;
     }
 
-    return { read, create };
+    async function createTachibk(site, entries, origin, get) {
+        const jsonBlob = create(site, entries, origin, get);
+        const data = JSON.parse(await jsonBlob.text());
+        const siteCfg = readingImport.sites[site];
+        const sourceId = siteCfg.ids[0];
+        const sourceName = { asurascans: 'Asura Scans', comix: 'Comix', mangaread: 'MangaRead', demonicscans: 'Manga Demon' }[site] || site;
+        const catMap = new Map();
+        const manga = data.entries.map(entry => {
+            const catOrders = (entry.categories || []).filter(Boolean).map(name => {
+                if (!catMap.has(name)) catMap.set(name, String(catMap.size));
+                return catMap.get(name);
+            });
+            const chapters = (entry.chapters || []).map(ch => ({
+                url: ch.url,
+                name: ch.name || 'Chapter',
+                scanlator: ch.scanlator || '',
+                read: !!ch.read,
+                bookmark: !!ch.bookmark,
+                page: Number.isSafeInteger(ch.page) && ch.page >= 0 ? ch.page : 0,
+            }));
+            const history = (entry.chapters || []).filter(ch => Number.isSafeInteger(ch.lastRead) && ch.lastRead > 0).map(ch => ({
+                url: ch.url,
+                lastRead: ch.lastRead,
+                duration: Number.isSafeInteger(ch.duration) && ch.duration >= 0 ? ch.duration : 0,
+            }));
+            return {
+                source: sourceId,
+                url: entry.url,
+                title: entry.title || entry.url,
+                favorite: entry.favorite === true,
+                addedAt: Number.isSafeInteger(entry.addedAt) && entry.addedAt > 0 ? entry.addedAt : 0,
+                categories: catOrders,
+                chapters,
+                history,
+            };
+        });
+        const categories = [...catMap].map(([name, order]) => ({ name, order }));
+        const sources = [{ name: sourceName, id: sourceId }];
+        const file = await tachibk.write({ manga, categories, sources });
+        if (file.size > maxBytes) throw new Error('The .tachibk backup exceeds 16 MiB.');
+        return file;
+    }
+
+    return { read, create, createTachibk };
 })();
+
+'use strict';

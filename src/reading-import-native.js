@@ -51,7 +51,7 @@ const nativeReadingImport = (() => {
             }
             if (libraryChanged) changes.set(listsKey, library);
             if (history !== oldHistory) changes.set(historyKey, history);
-        } else if (site === 'mangaread') {
+        } else if (site === 'mangaread' || site === 'demonicscans') {
             const libraryKey = 'md-library', historyKey = 'md-history';
             const library = read(libraryKey, { 'Currently Reading': [], 'Plan to Read': [], Completed: [] });
             let history = read(historyKey, []);
@@ -59,7 +59,7 @@ const nativeReadingImport = (() => {
             let libraryChanged = false;
             for (const entry of entries) {
                 const slug = entry.key.toLowerCase();
-                const url = new URL(entry.url + '/', origin).href;
+                const url = new URL(site === 'mangaread' ? entry.url + '/' : entry.url, origin).href;
                 const chapter = latestChapter(entry);
                 const chapterUrl = chapter ? new URL(chapter.url, origin).href : '';
                 if (chapter) history = mergeHistory(history, {
@@ -83,7 +83,7 @@ const nativeReadingImport = (() => {
     }
 
     function collect(site, origin, get) {
-        if (site !== 'comix' && site !== 'mangaread') return [];
+        if (site !== 'comix' && site !== 'mangaread' && site !== 'demonicscans') return [];
         const comix = site === 'comix';
         const library = JSON.parse((comix ? get('md-comix-lists') ?? get('nb-comix:lists') : get('md-library')) ?? 'null');
         const history = JSON.parse((comix ? get('md-comix-history') ?? get('nb-comix:history') : get('md-history')) ?? '[]');
@@ -140,3 +140,5 @@ const nativeReadingImport = (() => {
 
     return { collect, updates, save };
 })();
+
+'use strict';
