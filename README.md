@@ -47,10 +47,10 @@ Choose the dedicated script for your site:
 
 | Dedicated Extension | Current Version | One-Click Install | Supported Domains |
 |:---|:---:|:---:|:---|
-| **Asura Scans Dedicated** | [![Version](https://img.shields.io/badge/version-2026--11--28.2-blue?style=for-the-badge)](https://raw.githubusercontent.com/17Arigato-jwd/neobrutal-scans/main/asurascans.user.js) | **[Install Asura Scans Edition](https://raw.githubusercontent.com/17Arigato-jwd/neobrutal-scans/main/asurascans.user.js)** | `asurascans.com`, `*.asurascans.com` |
-| **Comix Dedicated** | [![Version](https://img.shields.io/badge/version-2026--11--28.2-blue?style=for-the-badge)](https://raw.githubusercontent.com/17Arigato-jwd/neobrutal-scans/main/comix.user.js) | **[Install Comix Edition](https://raw.githubusercontent.com/17Arigato-jwd/neobrutal-scans/main/comix.user.js)** | `comix.to`, `*.comix.to`, `comix.ws`, `*.comix.ws` |
-| **Demonic Scans Dedicated** *(MangaDemon)* | [![Version](https://img.shields.io/badge/version-2026--11--28.2-blue?style=for-the-badge)](https://raw.githubusercontent.com/17Arigato-jwd/neobrutal-scans/main/demonicscans.user.js) | **[Install DemonicScans Edition](https://raw.githubusercontent.com/17Arigato-jwd/neobrutal-scans/main/demonicscans.user.js)** | `demonicscans.org`, `mangademon.org`, & mirrors |
-| **MangaRead Dedicated** *(mangaread.org)* | [![Version](https://img.shields.io/badge/version-2026--11--28.2-blue?style=for-the-badge)](https://raw.githubusercontent.com/17Arigato-jwd/neobrutal-scans/main/mangaread.user.js) | **[Install MangaRead Edition](https://raw.githubusercontent.com/17Arigato-jwd/neobrutal-scans/main/mangaread.user.js)** | `mangaread.org`, `*.mangaread.org` |
+| **Asura Scans Dedicated** | [![Version](https://img.shields.io/badge/version-2026--11--28.3-blue?style=for-the-badge)](https://raw.githubusercontent.com/17Arigato-jwd/neobrutal-scans/main/asurascans.user.js) | **[Install Asura Scans Edition](https://raw.githubusercontent.com/17Arigato-jwd/neobrutal-scans/main/asurascans.user.js)** | `asurascans.com`, `*.asurascans.com` |
+| **Comix Dedicated** | [![Version](https://img.shields.io/badge/version-2026--11--28.3-blue?style=for-the-badge)](https://raw.githubusercontent.com/17Arigato-jwd/neobrutal-scans/main/comix.user.js) | **[Install Comix Edition](https://raw.githubusercontent.com/17Arigato-jwd/neobrutal-scans/main/comix.user.js)** | `comix.to`, `*.comix.to`, `comix.ws`, `*.comix.ws` |
+| **Demonic Scans Dedicated** *(MangaDemon)* | [![Version](https://img.shields.io/badge/version-2026--11--28.3-blue?style=for-the-badge)](https://raw.githubusercontent.com/17Arigato-jwd/neobrutal-scans/main/demonicscans.user.js) | **[Install DemonicScans Edition](https://raw.githubusercontent.com/17Arigato-jwd/neobrutal-scans/main/demonicscans.user.js)** | `demonicscans.org`, `mangademon.org`, & mirrors |
+| **MangaRead Dedicated** *(mangaread.org)* | [![Version](https://img.shields.io/badge/version-2026--11--28.3-blue?style=for-the-badge)](https://raw.githubusercontent.com/17Arigato-jwd/neobrutal-scans/main/mangaread.user.js) | **[Install MangaRead Edition](https://raw.githubusercontent.com/17Arigato-jwd/neobrutal-scans/main/mangaread.user.js)** | `mangaread.org`, `*.mangaread.org` |
 
 *(Note: The legacy monolithic combined script has been archived to [`archive/neobrutal-scans.user.js`](archive/neobrutal-scans.user.js)).*
 
@@ -89,6 +89,14 @@ Your userscript manager will automatically detect the script and prompt you to c
 ---
 
 ### DemonicScans Dedicated Features
+- **Document-Start Frosted Loading Curtain**: MangaDemon Crest Edition loading curtain (`#md-loader`) injected at `document-start` with frosted glass backdrop, pulsing crest animation, route-aware status messages, and zero layout shift.
+- **Client-Side Local Library & Custom Collections**: Full client-side library modal (`#md-lib-modal`) accessible via the navigation bar (`#md-lib-btn`) with smooth-scrolling category tabs (`.md-lib-tabs-bar`), synchronized shelf badges, and custom collection management (Currently Reading, Plan to Read, Completed, Dropped).
+- **Interactive "Save to Library" & Catalog Quick-Save**: Manga and novel profile headers feature a high-contrast "Save to Library" trigger, and catalog cards feature a 1-click `+` quick-save button opening the Neobrutalist `#md-list-picker`.
+- **Cached Cover Artwork Pipeline**: Persistent background cover cache (`md-covers` via `pvCoverQueue`) resolving series artwork to eliminate placeholder flicker across Continue Reading and Library modals.
+- **Literary Editorial Novel Overhaul**: Complete redesign of `/novels/` routes with Literary Editorial Neobrutalism (parchment light / midnight library dark), synthesized Literary Novel Overview page (`#md-novel-ov`), automatic chapter list sorting, chapter number parsing, and broken image recovery.
+- **Synchronized Reader Top Bar & Progress Rail**: Minimalist top bar (`#md-rbar`) with live chapter metadata, comments toggle, and mode switcher, paired with a clamped `#md-progress` rail replacing native browser scrollbars (`scrollbar-width: none`).
+- **Enhanced Comment Ranking & Aura Gradients**: Elevated comment cards with Asura-style rank pills and per-rank top-left aura gradients, high-contrast dark/light mode readability, and seamless GIF/media reaction support.
+- **Bi-Directional Format Switching**: Dynamic `#md-mode-btn` enabling seamless 1-click switching between Comic and Novel versions of series with unified navigation headers.
 - **Continue Reading Shelf**: Persistent cookie-stored shelf (`#md-continue-reading`) positioned directly under the hero banner showing in-progress series with last read chapter, next chapter quick-access button, and reading progress bar.
 - **Reader Membership Popup Immunity**: Neutralizes `#subpanel` promo dialog, dark backdrop, scroll locking (`html.reader-membership-open`), 700px PayPal promotion widgets, and PubAdX ad releases.
 - **Smart Comments & GIF Support**: Automatically switches comment sections to the **Top** tab and filters low-effort short comments while preserving GIF and image-only reactions.
@@ -96,7 +104,7 @@ Your userscript manager will automatically detect the script and prompt you to c
 - **Advanced Search Overlay Cards**: Bottom-to-mid black gradient overlays between text and cover art for enhanced readability.
 - **Full Title Restoration**: Un-truncates all titles on `translationlist.php` and eliminates redundant headers.
 - **Novel Reader Formatting**: Clean typography, readable paragraph spacing, and `.epub` novel export.
-- **Comic / Novel Format Switch**: One-click toggle between comic and novel formats for series available in both.
+- **Portable Backup & Tachiyomi Export**: Export and restore reading records as both JSON and compressed binary Mihon/Tachiyomi `.tachibk` archives with gzip protobuf encoding.
 
 ---
 
@@ -192,7 +200,7 @@ To modify settings, open your userscript manager's dashboard, select your instal
 
 | Site | Supported Domains & Mirrors | Key Features |
 |---|---|---|
-| **DemonicScans** | `demonicscans.org`, `mangademon.org`, `mangademon.com`, `mangademon.cc`, `mangademon.me`, `mgdemon.org`, `demonreader.org` | Popunder killer, Membership popup immunity, Netflix hero carousel, Continue Reading shelf, 3-tier podium leaderboard, .cbz download, Novel reader |
+| **DemonicScans** | `demonicscans.org`, `mangademon.org`, `mangademon.com`, `mangademon.cc`, `mangademon.me`, `mgdemon.org`, `demonreader.org` | Popunder killer, Membership popup immunity, Netflix hero carousel, Continue Reading shelf, Local Library & custom lists, Frosted loading curtain, Reader top bar & progress rail, Literary novel overhaul, 3-tier podium leaderboard, .cbz/.epub export, .tachibk backup |
 | **MangaRead** | `mangaread.org`, `*.mangaread.org` | 4-layer ad & popunder debloater, Hero carousel, Series backdrop, AJAX load-more animations, wpDiscuz dynamic comments, .cbz export, Batch ZIP downloader |
 | **Asura Scans** | `asurascans.com`, `*.asurascans.com` | High-contrast Neobrutalism skin, Dark mode, Reader dock, Zoom controls, Novel reader formatting, Multi-chapter batch ZIP downloader |
 | **Comix** | `comix.to`, `*.comix.to`, `comix.ws`, `*.comix.ws` | Full-site Neobrutalism, 4-theme Settings sync, Offline Library & custom lists, Hero carousel with 3D tilt, Deduplicated chapter list & group dropdowns, 500-chapter batch ZIP & PDF exporter, Reader dock with stretch-to-width, Ad & sign-in debloater |
@@ -218,7 +226,7 @@ The import is processed in the browser. Comix and MangaRead also merge favorites
 
 The backup fields used by the importer were checked against [Mihon 0.21.3](https://github.com/mihonapp/mihon/tree/v0.21.3/app/src/main/java/eu/kanade/tachiyomi/data/backup), [TachiyomiSY 1.13.2](https://github.com/jobobby04/TachiyomiSY/tree/1.13.2/app/src/main/java/eu/kanade/tachiyomi/data/backup), and [Komikku 1.14.1](https://github.com/komikku-app/komikku/tree/v1.14.1/app/src/main/java/eu/kanade/tachiyomi/data/backup). The automated tests use synthetic fixtures. A public TachiyomiJ2K export was also tested manually. Exports from the three listed releases still need hands-on verification.
 
-Use **Export backup** in the same panel to download a site-specific Neobrutal Scans JSON backup. You can restore it through **Import backup** on that site. The export includes portable reading records and, on Comix and MangaRead, locally saved lists and recent reading progress. Asura and Demonic Scans export records held in their local Library panel.
+Use **Download JSON** or **Download .tachibk** in the same panel to export site-specific backups or full Mihon/Tachiyomi `.tachibk` archives. The export includes portable reading records, locally saved custom lists, and reading history across Comix, MangaRead, and Demonic Scans.
 
 ## Roadmap & Progress
 
@@ -237,11 +245,15 @@ Development progress and planned milestones are tracked independently for each d
 - [x] **Anti-Ad & Membership Protection**: Suppression of `#subpanel` promo popups, scroll-lock immunity, and neutralization of PubAdX / Onclicka networks.
 - [x] **Netflix-Style Featured Hero Carousel**: 10-slide banner with falling progress timer, pause-on-hover, and flicker-free art hover decoupling.
 - [x] **Persistent Continue Reading Shelf**: Local cookie-backed shelf tracking recent series, chapter milestones, and direct jump buttons.
+- [x] **Client-Side Reading Lists & Custom Collections**: Custom shelves (Currently Reading, Plan to Read, Completed, Dropped) with synchronized badge counts and catalog quick-save triggers.
+- [x] **Document-Start Frosted Loading Curtain**: MangaDemon Crest Edition loading curtain with route-aware status text and zero layout shift.
+- [x] **Literary Editorial Novel Overhaul**: Synthesized novel overview page, midnight/parchment palettes, chapter list sorting, and clean reader formatting.
+- [x] **Synchronized Reader Top Bar & Progress Rail**: `#md-rbar` navigation bar with live chapter details, comments toggle, and clamped `#md-progress` rail replacing native scrollbars.
+- [x] **Tachiyomi / Mihon Backup Export**: Local generation of binary `.tachibk` archives with gzip protobuf encoding and bidirectional library sync.
 - [x] **Competitive Leaderboard Podium**: Elevated Gold/Silver/Bronze podium ranking display on `/leaderboard.php`.
 - [x] **Poster Search Card Styling**: Mid-to-bottom dark gradient overlays between cover artwork and metadata typography.
 - [x] **Smart Comments & Media Support**: Automatic "Top" tab sorting, low-effort comment filtering, and preservation of GIF reactions.
 - [x] **Bimodal Reader Architecture**: Format switching between comic and novel layouts, with single-chapter `.cbz` and novel `.epub` export.
-- [ ] **Client-Side Reading Lists**: Custom shelves (Plan to Read, Completed, Dropped) with synchronized badge counts.
 - [ ] **Multi-Chapter PDF Exporter**: In-browser document compilation for offline chapter reading.
 
 ### MangaRead Dedicated Edition Roadmap

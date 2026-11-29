@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         DemonicScans Neobrutalism + De-bloat
 // @namespace    https://github.com/17Arigato-jwd/neobrutal-scans
-// @version      2026-11-28.2
+// @version      2026-11-28.3
 // @description  Neobrutalist skin for DemonicScans (comic + novel sides): removes ads/popups/account UI/community links, comic<->novel switch, novel reader formatting, adds reader tools (zoom, background, .cbz download) and multi-chapter select + zip download.
 // @author       17Arigato-jwd
 // @homepageURL  https://github.com/17Arigato-jwd/neobrutal-scans
@@ -156,8 +156,77 @@
             return backup;
         }
 
-        return { read };
+        const utf8Bytes = s => {
+            if (typeof TextEncoder === 'function') return new TextEncoder().encode(String(s));
+            const str = unescape(encodeURIComponent(String(s)));
+            const out = new Uint8Array(str.length);
+            for (let i = 0; i < str.length; i++) out[i] = str.charCodeAt(i);
+            return out;
+        };
+
+        function encodeVarint(value) {
+            let v = BigInt.asUintN(64, BigInt(value));
+            const out = [];
+            while (v >= 128n) {
+                out.push(Number((v & 127n) | 128n));
+                v >>= 7n;
+            }
+            out.push(Number(v));
+            return out;
+        }
+
+        function encodeMessage(obj, schema = 'backup') {
+            const chunks = [];
+            const fields = schemas[schema];
+            for (const [numStr, [name, type, repeated]] of Object.entries(fields)) {
+                const val = obj?.[name];
+                if (val === undefined || val === null) continue;
+                const list = repeated ? (Array.isArray(val) ? val : []) : [val];
+                const num = Number(numStr);
+                const numeric = type === 'id' || type === 'int' || type === 'bool';
+                const tag = encodeVarint((num << 3) | (numeric ? 0 : 2));
+                for (const item of list) {
+                    if (item === undefined || item === null) continue;
+                    if (type === 'bool') {
+                        if (!item) continue;
+                        chunks.push(new Uint8Array(tag), new Uint8Array([1]));
+                    } else if (type === 'id' || type === 'int') {
+                        const n = BigInt(item);
+                        if (!repeated && n === 0n && name !== 'source' && name !== 'order') continue;
+                        chunks.push(new Uint8Array(tag), new Uint8Array(encodeVarint(n)));
+                    } else if (type === 'text') {
+                        if (!item) continue;
+                        const bytes = utf8Bytes(String(item));
+                        chunks.push(new Uint8Array(tag), new Uint8Array(encodeVarint(bytes.length)), bytes);
+                    } else if (type === 'memo') {
+                        const bytes = utf8Bytes(JSON.stringify(item));
+                        chunks.push(new Uint8Array(tag), new Uint8Array(encodeVarint(bytes.length)), bytes);
+                    } else {
+                        const bytes = encodeMessage(item, type);
+                        chunks.push(new Uint8Array(tag), new Uint8Array(encodeVarint(bytes.length)), bytes);
+                    }
+                }
+            }
+            let total = 0;
+            for (const c of chunks) total += c.length;
+            const out = new Uint8Array(total);
+            let offset = 0;
+            for (const c of chunks) { out.set(c, offset); offset += c.length; }
+            return out;
+        }
+
+        async function write(backup) {
+            if (typeof CompressionStream !== 'function') throw new Error('This browser cannot compress .tachibk backups.');
+            const raw = encodeMessage(backup, 'backup');
+            const stream = new Blob([raw]).stream().pipeThrough(new CompressionStream('gzip'));
+            const gz = await new Response(stream).arrayBuffer();
+            return new Blob([gz], { type: 'application/octet-stream' });
+        }
+
+        return { read, write };
     })();
+
+    'use strict';
 
     'use strict';
 
@@ -361,6 +430,8 @@
 
     'use strict';
 
+    'use strict';
+
     const nativeReadingImport = (() => {
         function latestChapter(entry) {
             return entry.chapters.reduce((latest, chapter) =>
@@ -412,7 +483,7 @@
                 }
                 if (libraryChanged) changes.set(listsKey, library);
                 if (history !== oldHistory) changes.set(historyKey, history);
-            } else if (site === 'mangaread') {
+            } else if (site === 'mangaread' || site === 'demonicscans') {
                 const libraryKey = 'md-library', historyKey = 'md-history';
                 const library = read(libraryKey, { 'Currently Reading': [], 'Plan to Read': [], Completed: [] });
                 let history = read(historyKey, []);
@@ -420,7 +491,7 @@
                 let libraryChanged = false;
                 for (const entry of entries) {
                     const slug = entry.key.toLowerCase();
-                    const url = new URL(entry.url + '/', origin).href;
+                    const url = new URL(site === 'mangaread' ? entry.url + '/' : entry.url, origin).href;
                     const chapter = latestChapter(entry);
                     const chapterUrl = chapter ? new URL(chapter.url, origin).href : '';
                     if (chapter) history = mergeHistory(history, {
@@ -444,7 +515,7 @@
         }
 
         function collect(site, origin, get) {
-            if (site !== 'comix' && site !== 'mangaread') return [];
+            if (site !== 'comix' && site !== 'mangaread' && site !== 'demonicscans') return [];
             const comix = site === 'comix';
             const library = JSON.parse((comix ? get('md-comix-lists') ?? get('nb-comix:lists') : get('md-library')) ?? 'null');
             const history = JSON.parse((comix ? get('md-comix-history') ?? get('nb-comix:history') : get('md-history')) ?? '[]');
@@ -504,6 +575,8 @@
 
     'use strict';
 
+    'use strict';
+
     const readingBackup = (() => {
         const format = 'neobrutal-scans-reading';
         const maxBytes = 16 * 1024 * 1024;
@@ -551,7 +624,7 @@
 
         function create(site, entries, origin, get) {
             const current = nativeReadingImport.collect(site, origin, get);
-            const native = site === 'comix' || site === 'mangaread';
+            const native = site === 'comix' || site === 'mangaread' || site === 'demonicscans';
             const identity = url => site === 'comix' ? url.split('/').pop().split('-')[0] : url.toLowerCase();
             const membership = new Map(current.filter(item => item.favorite).map(item => [identity(item.url), item]));
             const nativePaths = new Map(current.map(item => [identity(item.url), item.url]));
@@ -572,8 +645,53 @@
             return file;
         }
 
-        return { read, create };
+        async function createTachibk(site, entries, origin, get) {
+            const jsonBlob = create(site, entries, origin, get);
+            const data = JSON.parse(await jsonBlob.text());
+            const siteCfg = readingImport.sites[site];
+            const sourceId = siteCfg.ids[0];
+            const sourceName = { asurascans: 'Asura Scans', comix: 'Comix', mangaread: 'MangaRead', demonicscans: 'Manga Demon' }[site] || site;
+            const catMap = new Map();
+            const manga = data.entries.map(entry => {
+                const catOrders = (entry.categories || []).filter(Boolean).map(name => {
+                    if (!catMap.has(name)) catMap.set(name, String(catMap.size));
+                    return catMap.get(name);
+                });
+                const chapters = (entry.chapters || []).map(ch => ({
+                    url: ch.url,
+                    name: ch.name || 'Chapter',
+                    scanlator: ch.scanlator || '',
+                    read: !!ch.read,
+                    bookmark: !!ch.bookmark,
+                    page: Number.isSafeInteger(ch.page) && ch.page >= 0 ? ch.page : 0,
+                }));
+                const history = (entry.chapters || []).filter(ch => Number.isSafeInteger(ch.lastRead) && ch.lastRead > 0).map(ch => ({
+                    url: ch.url,
+                    lastRead: ch.lastRead,
+                    duration: Number.isSafeInteger(ch.duration) && ch.duration >= 0 ? ch.duration : 0,
+                }));
+                return {
+                    source: sourceId,
+                    url: entry.url,
+                    title: entry.title || entry.url,
+                    favorite: entry.favorite === true,
+                    addedAt: Number.isSafeInteger(entry.addedAt) && entry.addedAt > 0 ? entry.addedAt : 0,
+                    categories: catOrders,
+                    chapters,
+                    history,
+                };
+            });
+            const categories = [...catMap].map(([name, order]) => ({ name, order }));
+            const sources = [{ name: sourceName, id: sourceId }];
+            const file = await tachibk.write({ manga, categories, sources });
+            if (file.size > maxBytes) throw new Error('The .tachibk backup exceeds 16 MiB.');
+            return file;
+        }
+
+        return { read, create, createTachibk };
     })();
+
+    'use strict';
 
     'use strict';
 
@@ -699,6 +817,8 @@
 
     'use strict';
 
+    'use strict';
+
     const readingResumePages = {
         asurascans: 'img[data-page-index]',
         comix: '.rpage-main .rpage-page[data-page]',
@@ -777,9 +897,33 @@
             .action-row, footer { display:flex; align-items:center; justify-content:space-between; gap:.75rem; padding:1rem 0; }
             .action-row + .action-row { border-top:1px solid color-mix(in srgb,currentColor 25%,transparent); }
             .action-row small { display:block; font-size:.8rem; margin-top:.2rem; }
-            footer { justify-content:flex-end; } select { margin:.75rem; max-width:90%; }
+            footer { justify-content:flex-end; gap:.6rem; position:sticky; bottom:0; background:var(--backup-paper); border-top:2px solid var(--backup-line); padding:.85rem 1.25rem; }
+            .frame { display:flex; flex-direction:column; max-height:84dvh; overflow:hidden; }
+            .frame header { flex-shrink:0; padding:.85rem 1.15rem; }
+            .frame h2 { font-size:clamp(1rem, 2.2vw, 1.18rem); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+            .body { flex:1 1 auto; overflow-y:auto; padding:1rem 1.15rem; }
+            .entries { display:flex; flex-direction:column; gap:.65rem; margin-top:.6rem; }
+            .entries > li { border:2px solid var(--backup-line); border-radius:10px; padding:.6rem .75rem; background:color-mix(in srgb, var(--backup-ink) 4%, var(--backup-paper)); box-shadow:2px 2px 0 var(--backup-line); }
+            .entries > li.pv-card { display:flex; align-items:flex-start; gap:.75rem; }
+            .pv-thumb { position:relative; flex:0 0 64px; width:64px; height:96px; border-radius:7px; border:2px solid var(--backup-line); overflow:hidden; background:color-mix(in srgb, var(--backup-ink) 10%, var(--backup-paper)); box-shadow:2px 2px 0 var(--backup-line); display:block; }
+            .pv-thumb img { position:relative; z-index:1; width:100%; height:100%; object-fit:cover; display:block; }
+            .pv-ph { position:absolute; inset:0; z-index:0; display:flex; align-items:center; justify-content:center; font:800 1rem/1 var(--backup-font); opacity:.6; }
+            .pv-thumb.is-loading::after { content:''; position:absolute; inset:0; z-index:2; background:linear-gradient(100deg, transparent 20%, rgba(255,255,255,.18) 50%, transparent 80%); background-size:220% 100%; animation:pvShim 1.1s ease-in-out infinite; pointer-events:none; }
+            @keyframes pvShim { 0% { background-position:120% 0; } 100% { background-position:-120% 0; } }
+            .pv-body { flex:1 1 auto; min-width:0; display:flex; flex-direction:column; gap:.35rem; }
+            .pv-title { display:block; font:800 .95rem/1.25 var(--f-body, sans-serif); text-decoration:none; color:var(--backup-ink); }
+            .pv-title:hover { text-decoration:underline; }
+            .pv-cats { display:flex; flex-wrap:wrap; gap:.35rem; }
+            .pv-cat { display:inline-block; padding:.15rem .45rem; border-radius:6px; border:1.5px solid var(--backup-line); background:var(--backup-paper); font:700 .72rem/1.2 var(--backup-font); }
+            .pv-resume { display:inline-flex; align-items:center; align-self:flex-start; margin-top:.15rem; padding:.28rem .65rem; border-radius:6px; border:2px solid var(--backup-line); background:var(--backup-accent); color:#000; box-shadow:2px 2px 0 var(--backup-line); font:800 .75rem/1.1 var(--backup-font); text-decoration:none; }
+            .pv-resume:hover { transform:translate(-1px, -1px); }
+            .export-btns { display:flex; flex-wrap:wrap; gap:.5rem; justify-content:flex-end; }
+            .status.is-loading { display:inline-flex; align-items:center; gap:.55rem; padding:.5rem .75rem; border:2px solid var(--backup-line); border-radius:8px; background:color-mix(in srgb, var(--backup-accent) 18%, var(--backup-paper)); font-weight:700; }
+            .status.is-loading::before { content:''; width:14px; height:14px; border:2.5px solid var(--backup-line); border-top-color:var(--backup-accent); border-radius:50%; animation:nbSpin .65s linear infinite; flex-shrink:0; }
+            @keyframes nbSpin { to { transform:rotate(360deg); } }
+            select { margin:.75rem; max-width:90%; }
             :host([data-md-library-page]) { display:block; max-width:62rem; margin:3vw auto; }
-            @media (prefers-reduced-motion: reduce) { button:hover:not(:disabled) { transform: none; } }
+            @media (prefers-reduced-motion: reduce) { button:hover:not(:disabled) { transform: none; } .status.is-loading::before { animation:none; } }
         `;
         shadow.append(style);
         function element(parent, tag, label) {
@@ -801,13 +945,88 @@
             if (typeof path === 'string' && /^\/(?![\/\\])/.test(path) && !/[\\\s]/.test(path)) node.href = location.origin + path;
             return node;
         }
+        const pvCoverTried = new Set();
+        const pvCoverQueue = [];
+        let pvCoverActive = 0;
+        function readCoverCache() {
+            try { const c = JSON.parse(localStorage.getItem('md-covers') || '{}'); return c && typeof c === 'object' ? c : {}; }
+            catch { return {}; }
+        }
+        function writeCoverCache(slug, url) {
+            if (!slug || !url) return;
+            try {
+                const c = readCoverCache();
+                if (c[slug] === url) return;
+                c[slug] = url;
+                localStorage.setItem('md-covers', JSON.stringify(c));
+            } catch {}
+        }
+        function drainPvCovers() {
+            while (pvCoverActive < 3 && pvCoverQueue.length) {
+                const job = pvCoverQueue.shift();
+                if (!job.thumb.isConnected) continue;
+                pvCoverActive++;
+                fetch(job.url, { credentials: 'same-origin' })
+                    .then(r => r.ok ? r.text() : '')
+                    .then(html => {
+                        if (!html || !job.thumb.isConnected) return;
+                        const doc = new DOMParser().parseFromString(html, 'text/html');
+                        const og = doc.querySelector('meta[property="og:image"]')?.getAttribute('content') || '';
+                        const im = doc.querySelector('#manga-info-container img, #manga-page img, .summary_image img');
+                        const src = og || im?.getAttribute('data-src') || im?.getAttribute('src') || '';
+                        if (src && !src.startsWith('data:')) {
+                            const resolved = new URL(src, location.origin).href;
+                            writeCoverCache(job.slug, resolved);
+                            job.thumb.classList.remove('is-loading');
+                            job.thumb.querySelectorAll('.pv-ph').forEach(p => p.remove());
+                            const img = document.createElement('img');
+                            img.src = resolved;
+                            img.alt = '';
+                            img.loading = 'lazy';
+                            job.thumb.prepend(img);
+                        } else {
+                            job.thumb.classList.remove('is-loading');
+                        }
+                    })
+                    .catch(() => { job.thumb.classList.remove('is-loading'); })
+                    .finally(() => { pvCoverActive--; drainPvCovers(); });
+            }
+        }
+
         function render(parent, entries) {
             parent.replaceChildren();
             const list = element(parent, 'ul');
             list.className = 'entries';
+            const isPreview = parent === results;
+            const coverCache = isPreview ? readCoverCache() : null;
             for (const entry of entries) {
                 const item = element(list, 'li');
-                const titleLink = link(item, entry.url, entry.title);
+                let target = item;
+                if (isPreview) {
+                    item.className = 'pv-card';
+                    const slug = (entry.key || entry.url.split('/').filter(Boolean).pop() || '').toLowerCase();
+                    const cached = (entry.cover && /^https?:/i.test(entry.cover) ? entry.cover : '') || (coverCache && coverCache[slug]) || '';
+                    const thumb = link(item, entry.url, '');
+                    thumb.className = 'pv-thumb' + (cached ? '' : ' is-loading');
+                    if (cached) {
+                        const cover = document.createElement('img');
+                        cover.src = cached;
+                        cover.alt = '';
+                        cover.loading = 'lazy';
+                        thumb.append(cover);
+                    } else {
+                        const ph = element(thumb, 'span', (entry.title || '?').slice(0, 2).toUpperCase());
+                        ph.className = 'pv-ph';
+                        if (entry.url && /^\/(?![\/\\])/.test(entry.url) && !pvCoverTried.has(slug)) {
+                            pvCoverTried.add(slug);
+                            pvCoverQueue.push({ slug, url: location.origin + entry.url, thumb });
+                        }
+                    }
+                    target = element(item, 'div');
+                    target.className = 'pv-body';
+                }
+                const titleLink = link(target, entry.url, entry.title);
+                if (isPreview) titleLink.className = 'pv-title';
                 if (parent === books && entry.cover && /^https?:/i.test(entry.cover)) {
                     const cover = document.createElement('img');
                     cover.src = entry.cover;
@@ -815,14 +1034,26 @@
                     cover.loading = 'lazy';
                     titleLink.prepend(cover);
                 }
-                if (entry.favorite) element(item, 'span', entry.categories.join(' / ') || 'Library');
+                if (entry.favorite) {
+                    if (isPreview) {
+                        const cats = element(target, 'div');
+                        cats.className = 'pv-cats';
+                        for (const name of (entry.categories.length ? entry.categories : ['Library'])) {
+                            const chip = element(cats, 'span', name);
+                            chip.className = 'pv-cat';
+                        }
+                    } else {
+                        element(target, 'span', entry.categories.join(' / ') || 'Library');
+                    }
+                }
                 if (!entry.chapters.length) continue;
-                const details = element(item, 'details');
+                const details = element(target, 'details');
                 const history = entry.chapters.filter(chapter => chapter.lastRead).sort((a, b) => b.lastRead - a.lastRead);
                 if (history.length) {
                     const chapter = history[0];
                     const resume = !chapter.read && chapter.page > 0 ? '#neobrutal-page=' + chapter.page : '';
-                    link(item, chapter.url + resume, 'Continue reading');
+                    const resLink = link(target, chapter.url + resume, 'Continue reading');
+                    if (isPreview) resLink.className = 'pv-resume';
                 }
                 element(details, 'summary', entry.chapters.length + ' chapters with reading data');
                 const chapters = element(details, 'ul');
@@ -840,9 +1071,10 @@
                     }
                 });
             }
+            if (isPreview) drainPvCovers();
         }
 
-        const standalone = siteName === 'asurascans' || siteName === 'demonicscans';
+        const standalone = siteName === 'asurascans';
         const asuraPage = siteName === 'asurascans' && new URLSearchParams(location.search).has('neobrutal-library');
         const dialog = element(shadow, standalone && !asuraPage ? 'dialog' : 'section');
         dialog.className = 'frame';
@@ -871,7 +1103,16 @@
             return element(row, 'button', action);
         }
         const choose = actionRow('Import a backup', '.tachibk or Neobrutal Scans JSON', 'Choose file');
-        const download = actionRow('Export this site’s data', 'Library and reading progress · JSON', 'Download JSON');
+        const downloadRow = element(actions, 'div');
+        downloadRow.className = 'action-row';
+        const downloadCopy = element(downloadRow, 'div');
+        element(downloadCopy, 'strong', 'Export this site’s data');
+        element(downloadCopy, 'small', 'Library and reading progress · JSON or .tachibk');
+        const exportBtns = element(downloadRow, 'div');
+        exportBtns.className = 'export-btns';
+        const download = element(exportBtns, 'button', 'Download JSON');
+        const downloadTachibk = element(exportBtns, 'button', 'Download .tachibk');
+        downloadTachibk.className = 'primary';
         const input = element(actions, 'input');
         input.type = 'file';
         input.hidden = true;
@@ -892,7 +1133,7 @@
         let pending;
         let selection = 0;
 
-        body.append(footer);
+        dialog.append(footer);
         let panel, trigger, contents, active = false;
         const names = { asurascans: 'Asura', demonicscans: 'Demonic', mangaread: 'MangaRead', comix: 'Comix' };
         function view(mode) {
@@ -973,6 +1214,10 @@
             active = true;
             showSaved();
         });
+        function setStatus(msg, loading = false) {
+            status.classList.toggle('is-loading', !!loading);
+            status.textContent = msg;
+        }
         download.addEventListener('click', () => {
             try {
                 const file = readingBackup.create(siteName, load(), location.origin, name => localStorage.getItem(name));
@@ -982,9 +1227,27 @@
                 anchor.download = `neobrutal-${siteName}-${new Date().toISOString().slice(0, 10)}.json`;
                 anchor.click();
                 setTimeout(() => URL.revokeObjectURL(url), 1000);
-                status.textContent = 'Reading backup downloaded.';
+                setStatus('JSON reading backup downloaded.');
             } catch {
-                status.textContent = 'Could not export the saved reading data.';
+                setStatus('Could not export the saved reading data.');
+            }
+        });
+        downloadTachibk.addEventListener('click', async () => {
+            downloadTachibk.disabled = true;
+            setStatus('Generating .tachibk backup…', true);
+            try {
+                const file = await readingBackup.createTachibk(siteName, load(), location.origin, name => localStorage.getItem(name));
+                const url = URL.createObjectURL(file);
+                const anchor = document.createElement('a');
+                anchor.href = url;
+                anchor.download = `neobrutal-${siteName}-${new Date().toISOString().slice(0, 10)}.tachibk`;
+                anchor.click();
+                setTimeout(() => URL.revokeObjectURL(url), 1000);
+                setStatus('.tachibk backup downloaded.');
+            } catch (err) {
+                setStatus('Could not export .tachibk backup. ' + (err?.message || ''));
+            } finally {
+                downloadTachibk.disabled = false;
             }
         });
         close.addEventListener('click', () => {
@@ -1008,7 +1271,7 @@
             const file = input.files[0];
             input.value = '';
             if (!file) return;
-            status.textContent = 'Reading backup…';
+            setStatus('Reading backup…', true);
             try {
                 const pageLinks = siteName === 'asurascans'
                     ? [...document.querySelectorAll('a[href]')].map(anchor => anchor.href) : [];
@@ -1020,6 +1283,7 @@
                 const count = entries.length + (entries.length === 1 ? ' title' : ' titles');
                 title.textContent = count + ' ready for ' + names[siteName];
                 apply.textContent = 'Import ' + count;
+                status.classList.remove('is-loading');
                 status.textContent = [other && other + ' from other or unknown sources skipped',
                     unmatched && unmatched + ' unmatched titles', unmatchedChapters && unmatchedChapters + ' unmatched chapters'].filter(Boolean).join(' · ');
                 render(results, entries);
@@ -1028,7 +1292,7 @@
                 summary.textContent = 'Preview titles (' + entries.length + ')';
                 apply.hidden = !entries.length;
             } catch (error) {
-                if (current === selection && active) status.textContent = 'Could not open backup. ' + error.message;
+                if (current === selection && active) setStatus('Could not open backup. ' + error.message);
             }
         });
         apply.addEventListener('click', () => {
@@ -2794,6 +3058,345 @@
         }
 
         /* =================================================================
+           CONTINUE READING POLISH + LOCAL LIBRARY & MODALS (v2026-11-28.3)
+           ================================================================= */
+        #md-continue-reading .md-cr-head {
+            display: flex !important;
+            align-items: center !important;
+            justify-content: space-between !important;
+            gap: 12px !important;
+            padding: 10px 14px !important;
+            margin-bottom: 14px !important;
+            background: var(--card) !important;
+            border: var(--bw) solid var(--bd) !important;
+            border-radius: var(--r) !important;
+            box-shadow: var(--sh) !important;
+        }
+        #md-continue-reading .md-cr-head-left {
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+        }
+        #md-continue-reading .md-cr-icon {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 28px;
+            height: 28px;
+            border-radius: 6px;
+            background: var(--yellow);
+            color: #000000;
+            border: 2px solid var(--bd);
+            box-shadow: var(--sh-sm);
+            flex-shrink: 0;
+        }
+        #md-continue-reading .md-cr-icon svg { width: 15px; height: 15px; }
+        #md-continue-reading .section-title {
+            font: 900 clamp(15px, 1.8vw, 19px)/1.2 'DM Sans', sans-serif !important;
+        }
+        #md-continue-reading .md-cr-clear {
+            padding: 6px 12px !important;
+            border-radius: 8px !important;
+            border: 2px solid var(--bd) !important;
+            background: var(--bg) !important;
+            color: var(--ink) !important;
+            box-shadow: var(--sh-sm) !important;
+            font: 800 12px/1.2 'JetBrains Mono', monospace !important;
+            cursor: pointer !important;
+            transition: transform 0.14s ease, background-color 0.14s ease !important;
+        }
+        #md-continue-reading .md-cr-clear:hover { background: var(--yellow) !important; color: #000 !important; }
+        #md-continue-reading .md-cr-clear:active { transform: scale(0.96) !important; }
+
+        #md-continue-reading .md-cr-wrap { position: relative; }
+        #md-continue-reading .md-cr-wrap[data-fade="r"] .md-cr-track {
+            -webkit-mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - 56px), transparent 100%);
+            mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - 56px), transparent 100%);
+        }
+        #md-continue-reading .md-cr-wrap[data-fade="l"] .md-cr-track {
+            -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 56px, #000 100%);
+            mask-image: linear-gradient(to right, transparent 0%, #000 56px, #000 100%);
+        }
+        #md-continue-reading .md-cr-wrap[data-fade="lr"] .md-cr-track {
+            -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 56px, #000 calc(100% - 56px), transparent 100%);
+            mask-image: linear-gradient(to right, transparent 0%, #000 56px, #000 calc(100% - 56px), transparent 100%);
+        }
+        #md-continue-reading .md-cr-track { scrollbar-width: none !important; }
+        #md-continue-reading .md-cr-track::-webkit-scrollbar { display: none !important; }
+        #md-continue-reading .md-cr-card { position: relative !important; }
+        .md-cr-rm {
+            position: absolute !important;
+            top: 6px !important;
+            right: 6px !important;
+            z-index: 6 !important;
+            width: 24px !important;
+            height: 24px !important;
+            border-radius: 6px !important;
+            border: 2px solid var(--bd) !important;
+            background: var(--card) !important;
+            color: var(--ink) !important;
+            box-shadow: var(--sh-sm) !important;
+            font: 900 15px/1 sans-serif !important;
+            cursor: pointer !important;
+            display: inline-flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+            padding: 0 !important;
+        }
+        .md-cr-rm:hover { background: var(--pink, #ff5d8f) !important; color: #fff !important; }
+        .md-cr-rm:active { transform: scale(0.96) !important; }
+
+        /* Header Bookmark button (#md-lib-btn) */
+        .md-hdr-btn {
+            display: inline-flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+            width: 36px !important;
+            height: 36px !important;
+            padding: 0 !important;
+            margin-right: 8px !important;
+            border-radius: 8px !important;
+            border: var(--bw) solid var(--bd) !important;
+            background: var(--card) !important;
+            color: var(--ink) !important;
+            box-shadow: var(--sh-sm) !important;
+            cursor: pointer !important;
+            flex: 0 0 auto !important;
+            transition: transform 0.14s ease, background-color 0.15s ease, color 0.15s ease !important;
+        }
+        .md-hdr-btn:hover { background: var(--yellow) !important; color: #000 !important; }
+        .md-hdr-btn:active { transform: scale(0.96) !important; }
+
+        /* Catalog quick-save + button & Overview Add-to-List button */
+        .md-lib-save {
+            position: absolute !important;
+            top: 6px !important;
+            right: 6px !important;
+            z-index: 8 !important;
+            width: 28px !important;
+            height: 28px !important;
+            border-radius: 7px !important;
+            border: 2px solid var(--bd) !important;
+            background: var(--card) !important;
+            color: var(--ink) !important;
+            box-shadow: var(--sh-sm) !important;
+            display: inline-flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+            cursor: pointer !important;
+            padding: 0 !important;
+            opacity: 0;
+            transition: opacity 0.15s ease, transform 0.14s ease, background-color 0.15s ease !important;
+        }
+        .updates-element:hover .md-lib-save,
+        .owl-element:hover .md-lib-save,
+        .md-lib-save.is-saved,
+        .md-lib-save:focus-visible { opacity: 1 !important; }
+        .md-lib-save.is-saved { background: var(--yellow) !important; color: #000000 !important; }
+        .md-lib-save:active { transform: scale(0.96) !important; }
+        @media (hover: none) { .md-lib-save { opacity: 0.92 !important; } }
+
+        .md-ov-lib-btn {
+            display: inline-flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+            gap: 8px !important;
+            width: 100% !important;
+            max-width: 320px !important;
+            margin: 12px 0 4px !important;
+            padding: 10px 16px !important;
+            border-radius: 8px !important;
+            border: var(--bw) solid var(--bd) !important;
+            background: var(--card) !important;
+            color: var(--ink) !important;
+            box-shadow: var(--sh-sm) !important;
+            font: 800 13px/1 'JetBrains Mono', monospace !important;
+            text-transform: uppercase !important;
+            letter-spacing: 0.04em !important;
+            cursor: pointer !important;
+            transition: transform 0.14s ease, background-color 0.15s ease !important;
+        }
+        .md-ov-lib-btn:hover,
+        .md-ov-lib-btn.is-saved { background: var(--yellow) !important; color: #000000 !important; }
+        .md-ov-lib-btn:active { transform: scale(0.96) !important; }
+
+        /* Neobrutalist Modals (#md-lib-modal + #md-list-picker) */
+        .md-modal-backdrop {
+            position: fixed;
+            inset: 0;
+            z-index: 100020;
+            background: rgba(0, 0, 0, 0.65);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+        }
+        .md-modal-backdrop.open { display: flex; }
+        .md-modal {
+            width: min(520px, 100%);
+            max-height: min(86vh, 760px);
+            display: flex;
+            flex-direction: column;
+            background: var(--card) !important;
+            color: var(--ink) !important;
+            border: var(--bw) solid var(--bd) !important;
+            border-radius: var(--r) !important;
+            box-shadow: var(--sh-hover, 6px 6px 0 var(--bd)) !important;
+            overflow: hidden;
+            font-family: 'DM Sans', system-ui, sans-serif;
+        }
+        .md-modal-hd {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            padding: 13px 16px;
+            background: var(--bg) !important;
+            border-bottom: var(--bw) solid var(--bd) !important;
+        }
+        .md-modal-hd h3 {
+            margin: 0;
+            font: 800 15px/1.2 'JetBrains Mono', monospace !important;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            color: var(--ink) !important;
+        }
+        .md-modal-title-wrap { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+        .md-modal-sub {
+            font: 600 12.5px/1.25 'DM Sans', sans-serif !important;
+            color: var(--muted) !important;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            max-width: 360px;
+        }
+        .md-lib-bkp-btn { margin-inline-start: auto; }
+        .md-modal-close {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 32px;
+            height: 32px;
+            flex-shrink: 0;
+            border-radius: 8px;
+            border: 2px solid var(--bd);
+            background: var(--card) !important;
+            color: var(--ink) !important;
+            box-shadow: var(--sh-sm);
+            cursor: pointer;
+        }
+        .md-modal-close:hover { background: var(--yellow) !important; color: #000 !important; }
+        .md-modal-bd {
+            padding: 16px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+            background: var(--card) !important;
+        }
+        .md-lib-tabs { display: flex; flex-wrap: wrap; gap: 8px; }
+        .md-lib-tab {
+            padding: 7px 11px;
+            border-radius: 8px;
+            border: 2px solid var(--bd);
+            background: var(--bg) !important;
+            color: var(--ink) !important;
+            box-shadow: var(--sh-sm);
+            font: 800 12px/1.2 'JetBrains Mono', monospace;
+            cursor: pointer;
+        }
+        .md-lib-tab.active,
+        .md-lib-tab:hover { background: var(--yellow) !important; color: #000000 !important; }
+        .md-lib-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(126px, 1fr));
+            gap: 10px;
+        }
+        .md-lib-item {
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            border-radius: 8px;
+            border: 2px solid var(--bd);
+            background: var(--bg);
+            box-shadow: var(--sh-sm);
+            overflow: hidden;
+            color: var(--ink) !important;
+        }
+        .md-lib-thumb { aspect-ratio: 2 / 3; background: var(--soft); overflow: hidden; }
+        .md-lib-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+        .md-lib-info { padding: 7px 8px; font: 800 12px/1.25 'DM Sans', sans-serif; color: var(--ink); }
+        .md-lib-empty { opacity: 0.75; margin: 10px 0; font-size: 13px; color: var(--muted); }
+        .md-lib-new-row { display: flex; gap: 8px; }
+        .md-search-input {
+            flex: 1;
+            min-width: 0;
+            padding: 9px 12px;
+            border-radius: 8px;
+            border: 2px solid var(--bd);
+            background: var(--bg) !important;
+            color: var(--ink) !important;
+            box-shadow: var(--sh-sm);
+            font: 700 15px/1.3 'DM Sans', sans-serif;
+        }
+        .md-lib-new-row button {
+            padding: 0 14px;
+            border-radius: 8px;
+            border: 2px solid var(--bd);
+            background: var(--yellow) !important;
+            color: #000000 !important;
+            box-shadow: var(--sh-sm);
+            font: 800 13px/1 'JetBrains Mono', monospace;
+            cursor: pointer;
+        }
+        .md-picker-list { display: flex; flex-direction: column; gap: 8px; }
+        .md-picker-row {
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            padding: 10px 12px;
+            border-radius: 8px;
+            border: 2px solid var(--bd);
+            background: var(--bg);
+            color: var(--ink);
+            box-shadow: var(--sh-sm);
+            cursor: pointer;
+        }
+        .md-picker-row.is-checked { background: color-mix(in srgb, var(--yellow) 24%, var(--bg)); }
+        .md-picker-left { display: inline-flex; align-items: center; gap: 10px; min-width: 0; }
+        .md-picker-box {
+            width: 20px;
+            height: 20px;
+            border-radius: 5px;
+            border: 2px solid var(--bd);
+            background: var(--card);
+            color: #000000;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+        .md-picker-row.is-checked .md-picker-box { background: var(--yellow); }
+        .md-picker-box svg { width: 13px; height: 13px; stroke-width: 3; }
+        .md-picker-name { font: 800 13.5px/1.2 'DM Sans', sans-serif; }
+        .md-picker-cnt {
+            padding: 2px 8px;
+            border-radius: 6px;
+            border: 1.5px solid var(--bd);
+            background: var(--card);
+            color: var(--muted);
+            font: 800 11.5px/1.2 'JetBrains Mono', monospace;
+        }
+        .md-picker-cb { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
+        @media (max-width: 768px) {
+            .md-modal-backdrop { align-items: flex-end; padding: 0; }
+            .md-modal { width: 100%; max-height: 86vh; border-radius: 14px 14px 0 0 !important; border-bottom: none !important; }
+            #md-continue-reading .md-cr-card { flex: 0 0 148px !important; width: 148px !important; }
+        }
+
+        /* =================================================================
            LATEST UPDATES: Grid + Full 2:3 Cover + Separated Chapter Blocks
            ================================================================= */
         [data-md="grid"] {
@@ -4468,7 +5071,7 @@
     const DATE = /^(?:uploaded:\s*)?(\d{4}-\d{2}-\d{2}|\d+\s*(?:s|m|h|d|w|mo|y|sec|second|min|minute|hour|day|week|month|year)s?\s*ago)$/i;
     const SKIP_TAGS = /^(STYLE|SCRIPT|LINK|TEMPLATE|NOSCRIPT)$/;
     // Things we must never treat as a content track or collapse as an "empty block"
-    const UI_ZONES = 'header, nav, footer, #md-hero, #md-continue-reading, [data-md-hero-source], #md-top, #md-dock, #menu, #forced-Search, #resultbox, #footer-container, #cw-comments, #manga-info-container, .chapter-info';
+    const UI_ZONES = 'header, nav, footer, #md-hero, #md-continue-reading, [data-md-hero-source], #md-top, #md-dock, #md-lib-modal, #md-list-picker, .md-modal-backdrop, #menu, #forced-Search, #resultbox, #footer-container, #cw-comments, #manga-info-container, .chapter-info';
     const VOID_SAFE = `${UI_ZONES}, [data-mdc], [data-md="rail"], [data-md="grid"], .shadowimg, .owl-nav, .owl-dots, .owl-stage-outer, .owl-stage`;
 
     const pad = n => String(n).padStart(2, '0');
@@ -5017,16 +5620,158 @@
         } catch (_) {}
     }
 
+    /* ====================================================================
+     *  COVER CACHE, CONTINUE READING & LOCAL LIBRARY (MangaRead Parity)
+     * ==================================================================== */
+    const DEFAULT_LISTS = ['Currently Reading', 'Plan to Read', 'Completed'];
+
+    function readRawJson(key, def) {
+        try {
+            const v = localStorage.getItem(key);
+            if (v === null) return def;
+            const parsed = JSON.parse(v);
+            return parsed == null ? def : parsed;
+        } catch (_) { return def; }
+    }
+    function writeRawJson(key, val) {
+        try { localStorage.setItem(key, JSON.stringify(val)); } catch (_) {}
+    }
+
+    function seriesSlugFromUrl(u) {
+        const p = normalizeSeriesPath(u);
+        const m = p.match(/^\/(?:manga|title)\/([^/]+)/i);
+        return m ? m[1].toLowerCase() : p.replace(/^\/+|\/+$/g, '').toLowerCase();
+    }
+
+    function getCoverCache() {
+        const c = readRawJson('md-covers', {});
+        return c && typeof c === 'object' ? c : {};
+    }
+
+    function saveCover(slug, url) {
+        if (!slug || !url || url.startsWith('data:')) return;
+        const c = getCoverCache();
+        if (c[slug] !== url) {
+            c[slug] = url;
+            const keys = Object.keys(c);
+            if (keys.length > 260) delete c[keys[0]];
+            writeRawJson('md-covers', c);
+        }
+        // Backfill missing covers in library & history
+        const lib = getLibrary();
+        let libDirty = false;
+        Object.keys(lib).forEach(k => {
+            (lib[k] || []).forEach(it => {
+                if (it && it.slug === slug && !it.cover) { it.cover = url; libDirty = true; }
+            });
+        });
+        if (libDirty) setLibrary(lib);
+        const hist = getHistory();
+        let histDirty = false;
+        hist.forEach(it => {
+            if (it && it.slug === slug && !it.cover) { it.cover = url; histDirty = true; }
+        });
+        if (histDirty) setHistory(hist);
+    }
+
+    function harvestCovers() {
+        $$('.updates-element, .owl-element, [data-md="card"]').forEach(card => {
+            const a = card.querySelector('a[href*="/manga/"], a[href*="/title/"]');
+            const img = card.querySelector('img');
+            const src = img && (img.getAttribute('data-src') || img.currentSrc || img.src || '');
+            if (a && src && !src.startsWith('data:')) saveCover(seriesSlugFromUrl(a.href), src);
+        });
+        if (PAGE() === 'overview') {
+            const img = $('#manga-info-container img, #manga-page img') || null;
+            const src = (img && (img.currentSrc || img.src)) || document.querySelector('meta[property="og:image"]')?.content || '';
+            if (src) saveCover(seriesSlugFromUrl(location.href), src);
+        }
+    }
+
+    function migrateLegacyCrCookie() {
+        if (localStorage.getItem('md-cr-migrated') === '1') return;
+        const legacy = getCrCookie();
+        if (legacy.length) {
+            const hist = readRawJson('md-history', []);
+            const bySlug = new Map(hist.map(x => [x.slug, x]));
+            for (const it of legacy) {
+                if (!it || !it.title) continue;
+                const sUrl = new URL(it.seriesUrl || it.id || '/', location.origin).href;
+                const slug = seriesSlugFromUrl(sUrl);
+                if (!slug || bySlug.has(slug)) continue;
+                const chUrl = new URL(it.nextUrl || it.lastReadUrl || sUrl, location.origin).href;
+                const pct = it.latestNum > 0 ? Math.min(100, Math.round((it.lastReadNum / it.latestNum) * 100)) : 0;
+                bySlug.set(slug, {
+                    slug,
+                    series: toTitleCase(it.title),
+                    seriesUrl: sUrl,
+                    chapterLabel: it.lastReadLbl || (it.lastReadNum ? `Ch. ${it.lastReadNum}` : 'Chapter'),
+                    chapterUrl: chUrl,
+                    nextLabel: it.nextLbl || (it.nextNum && it.nextNum > it.lastReadNum ? `Ch. ${it.nextNum}` : ''),
+                    nextUrl: it.nextUrl ? new URL(it.nextUrl, location.origin).href : '',
+                    cover: it.img || '',
+                    pct,
+                    updatedAt: it.ts || Date.now()
+                });
+            }
+            const merged = [...bySlug.values()].sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0)).slice(0, 30);
+            writeRawJson('md-history', merged);
+        }
+        try { localStorage.setItem('md-cr-migrated', '1'); } catch (_) {}
+    }
+
+    function getHistory() {
+        migrateLegacyCrCookie();
+        const arr = readRawJson('md-history', []);
+        return Array.isArray(arr) ? arr : [];
+    }
+
+    function setHistory(arr) {
+        writeRawJson('md-history', (Array.isArray(arr) ? arr : []).slice(0, 30));
+    }
+
+    function getLibrary() {
+        const lib = readRawJson('md-library', null);
+        if (lib && typeof lib === 'object') {
+            DEFAULT_LISTS.forEach(name => { if (!Array.isArray(lib[name])) lib[name] = []; });
+            return lib;
+        }
+        return { 'Currently Reading': [], 'Plan to Read': [], 'Completed': [] };
+    }
+
+    function setLibrary(lib) {
+        writeRawJson('md-library', lib);
+    }
+
+    function isInAnyList(slug) {
+        const lib = getLibrary();
+        return Object.values(lib).some(arr => Array.isArray(arr) && arr.some(it => it.slug === slug));
+    }
+
+    function upsertInList(listName, item) {
+        const lib = getLibrary();
+        if (!Array.isArray(lib[listName])) lib[listName] = [];
+        lib[listName] = [item, ...lib[listName].filter(x => x.slug !== item.slug)];
+        setLibrary(lib);
+    }
+
+    function removeFromList(listName, slug) {
+        const lib = getLibrary();
+        if (!Array.isArray(lib[listName])) return;
+        lib[listName] = lib[listName].filter(x => x.slug !== slug);
+        setLibrary(lib);
+    }
+
     function saveContinueReading() {
         try {
             const ctx = chapterContext();
             if (!ctx.series && !ctx.seriesUrl) return;
-            const seriesId = normalizeSeriesPath(ctx.seriesUrl || location.pathname);
-            if (!seriesId) return;
+            const seriesUrl = new URL(ctx.seriesUrl || location.pathname, location.origin).href;
+            const slug = seriesSlugFromUrl(seriesUrl);
+            if (!slug) return;
             const seriesTitle = toTitleCase(ctx.series);
             const sel = $('.chapters-nav select');
             const opts = sel ? [...sel.options] : [];
-
             const lastReadNum = parseFloat(ctx.num) || 0;
 
             let latestNum = lastReadNum;
@@ -5042,7 +5787,6 @@
                     const n = m ? parseFloat(m[0]) : 0;
                     return { num: n, url: val, label: text };
                 }).filter(o => !isNaN(o.num) && o.num > 0);
-
                 if (parsedOpts.length) {
                     latestNum = Math.max(...parsedOpts.map(o => o.num));
                     const higher = parsedOpts.filter(o => o.num > lastReadNum).sort((a, b) => a.num - b.num);
@@ -5054,94 +5798,343 @@
                 }
             }
 
-            let list = getCrCookie();
-
-            // Qualifying series: uncompleted (lastReadNum < latestNum)
-            // When lastReadNum >= latestNum, prune from cookie
-            if (lastReadNum >= latestNum) {
-                list = list.filter(item => item.id !== seriesId);
-                setCrCookie(list);
-                return;
-            }
-
             const ogImg = document.querySelector('meta[property="og:image"]')?.content ||
                           document.querySelector('meta[name="image"]')?.content || '';
-            const existing = list.find(item => item.id === seriesId);
-            const coverImg = ogImg || (existing && existing.img) || '';
+            const covers = getCoverCache();
+            const prev = getHistory().find(x => x.slug === slug);
+            const cover = ogImg || covers[slug] || (prev && prev.cover) || '';
+            if (cover) saveCover(slug, cover);
 
-            const newItem = {
-                id: seriesId,
-                title: seriesTitle,
-                img: coverImg,
-                seriesUrl: ctx.seriesUrl || location.pathname,
-                lastReadUrl: location.pathname + location.search,
-                lastReadNum: lastReadNum,
-                lastReadLbl: ctx.label || `Ch. ${lastReadNum}`,
-                nextUrl: nextUrl || ctx.next || '',
-                nextNum: nextNum,
-                nextLbl: nextLbl || `Ch. ${nextNum}`,
-                latestNum: latestNum,
-                ts: Date.now()
+            const pct = latestNum > 0 ? Math.min(100, Math.round((lastReadNum / latestNum) * 100)) : 0;
+            const chapterUrl = location.href;
+            const resolvedNext = nextUrl ? new URL(nextUrl, location.origin).href : '';
+            const entry = {
+                slug,
+                series: seriesTitle,
+                seriesUrl,
+                chapterLabel: ctx.label || (lastReadNum ? `Ch. ${lastReadNum}` : 'Chapter'),
+                chapterUrl,
+                nextLabel: nextNum > lastReadNum ? (nextLbl || `Ch. ${nextNum}`) : '',
+                nextUrl: nextNum > lastReadNum ? resolvedNext : '',
+                cover,
+                pct,
+                updatedAt: Date.now()
             };
+            const nextHist = [entry, ...getHistory().filter(x => x.slug !== slug)];
+            setHistory(nextHist);
 
-            list = list.filter(item => item.id !== seriesId);
-            list.unshift(newItem);
-            setCrCookie(list);
+            // Auto-sync with Currently Reading list
+            upsertInList('Currently Reading', {
+                slug,
+                title: seriesTitle,
+                url: seriesUrl,
+                cover,
+                chapterLabel: entry.chapterLabel,
+                chapterUrl: entry.nextUrl || chapterUrl,
+                addedAt: Date.now()
+            });
         } catch (_) {}
     }
 
     function renderContinueReading(heroEl) {
-        if (!heroEl || $('#md-continue-reading')) return;
-        const items = getCrCookie().filter(item => {
-            return item && item.title && item.nextUrl && (item.lastReadNum < item.latestNum);
-        });
-        if (!items.length) return;
+        const isHome = (location.pathname === '/' || /^\/(index\.php)?$/i.test(location.pathname)) && !location.search;
+        const existing = $('#md-continue-reading');
+        if (!isHome) { if (existing) existing.remove(); return; }
+        const items = getHistory();
+        if (!items.length) { if (existing) existing.remove(); return; }
 
-        const sec = document.createElement('section');
+        const covers = getCoverCache();
+        const sec = existing || document.createElement('section');
         sec.id = 'md-continue-reading';
         sec.className = 'main-width';
         sec.dataset.mdContinueReading = '1';
 
-        sec.innerHTML = `
-            <div class="md-cr-head">
-                <h2 class="section-title"><span>Continue Reading</span></h2>
-            </div>
-            <div class="md-cr-track" data-md="cr-track"></div>
-        `;
-
-        const track = sec.querySelector('.md-cr-track');
-
-        items.forEach(item => {
-            const card = document.createElement('div');
-            card.className = 'md-cr-card';
-
-            const displayTitle = toTitleCase(item.title);
-            const coverSrc = item.img || '';
-
-            card.innerHTML = `
-                <div class="md-cr-thumb-wrap">
-                    <a href="${item.nextUrl}" class="md-cr-thumb-link" title="${displayTitle.replace(/"/g, '&quot;')}">
-                        <img src="${coverSrc.replace(/"/g, '%22')}" alt="${displayTitle.replace(/"/g, '&quot;')}" loading="lazy" class="md-cr-img">
-                    </a>
-                    <div class="md-cr-progress">
-                        <div class="md-cr-bar" style="width: ${(item.lastReadNum / item.latestNum) * 100}%;"></div>
-                    </div>
-                </div>
+        const cardsHtml = items.slice(0, 16).map(item => {
+            const displayTitle = toTitleCase(item.series || item.slug);
+            const coverSrc = item.cover || covers[item.slug] || '';
+            const resumeHref = item.nextUrl || item.chapterUrl || item.seriesUrl || '#';
+            const pct = Math.max(0, Math.min(100, Number(item.pct) || 0));
+            const esc = s => String(s || '').replace(/</g, '&lt;');
+            const escA = s => String(s || '').replace(/"/g, '&quot;');
+            return `<div class="md-cr-card" data-slug="${escA(item.slug)}">
+                <button type="button" class="md-cr-rm" data-rm="${escA(item.slug)}" title="Remove from Continue Reading" aria-label="Remove">&times;</button>
+                <a href="${escA(resumeHref)}" class="md-cr-thumb-wrap" title="${escA(displayTitle)}">
+                    ${coverSrc ? `<img src="${escA(coverSrc)}" alt="${escA(displayTitle)}" loading="lazy" decoding="async" class="md-cr-img">` : ''}
+                    <div class="md-cr-progress"><div class="md-cr-bar" style="width:${pct}%"></div></div>
+                </a>
                 <div class="md-cr-body">
-                    <h3 class="md-cr-title" title="${displayTitle.replace(/"/g, '&quot;')}">
-                        <a href="${item.seriesUrl || item.nextUrl}">${displayTitle}</a>
-                    </h3>
+                    <h3 class="md-cr-title" title="${escA(displayTitle)}"><a href="${escA(item.seriesUrl || resumeHref)}">${esc(displayTitle)}</a></h3>
                     <div class="md-cr-badges">
-                        <span class="md-cr-badge md-cr-last" title="Last read">Last: Ch. ${item.lastReadNum}</span>
-                        <span class="md-cr-badge md-cr-next" title="Next chapter">Next: Ch. ${item.nextNum}</span>
+                        <span class="md-cr-badge md-cr-last">${esc(item.chapterLabel || 'Reading')}</span>
+                        ${item.nextLabel ? `<span class="md-cr-badge md-cr-next">Next: ${esc(item.nextLabel)}</span>` : ''}
                     </div>
-                    <a href="${item.nextUrl}" class="md-cr-btn">Continue Reading</a>
                 </div>
-            `;
-            track.appendChild(card);
+            </div>`;
+        }).join('');
+
+        sec.innerHTML = `<div class="md-cr-head">
+                <div class="md-cr-head-left">
+                    <span class="md-cr-icon" aria-hidden="true">${ICON.bookmarkFill}</span>
+                    <h2 class="section-title"><span>Continue Reading</span></h2>
+                </div>
+                <button type="button" class="md-cr-clear">Clear history</button>
+            </div>
+            <div class="md-cr-wrap" data-fade="none"><div class="md-cr-track" data-md="cr-track">${cardsHtml}</div></div>`;
+
+        if (!existing) {
+            if (heroEl && heroEl.parentNode) heroEl.after(sec);
+            else {
+                const hero = $('#md-hero');
+                if (hero && hero.parentNode) hero.after(sec);
+                else ($('main') || document.body).prepend(sec);
+            }
+        }
+
+        const crWrap = $('.md-cr-wrap', sec);
+        const crTrack = $('.md-cr-track', sec);
+        if (crWrap && crTrack) {
+            const syncFade = () => {
+                const maxScroll = crTrack.scrollWidth - crTrack.clientWidth;
+                if (maxScroll <= 4) { crWrap.dataset.fade = 'none'; return; }
+                const l = crTrack.scrollLeft > 8;
+                const r = crTrack.scrollLeft < maxScroll - 8;
+                crWrap.dataset.fade = l && r ? 'lr' : r ? 'r' : l ? 'l' : 'none';
+            };
+            crTrack.addEventListener('scroll', syncFade, { passive: true });
+            addEventListener('resize', syncFade, { passive: true });
+            requestAnimationFrame(syncFade);
+        }
+
+        const clearBtn = $('.md-cr-clear', sec);
+        if (clearBtn) {
+            clearBtn.addEventListener('click', () => {
+                const slugs = getHistory().map(x => x.slug);
+                setHistory([]);
+                setCrCookie([]);
+                slugs.forEach(s => removeFromList('Currently Reading', s));
+                sec.remove();
+                toast('Cleared reading history');
+            });
+        }
+        $$('.md-cr-rm', sec).forEach(btn => {
+            btn.addEventListener('click', e => {
+                e.preventDefault();
+                e.stopPropagation();
+                const slug = btn.dataset.rm;
+                setHistory(getHistory().filter(x => x.slug !== slug));
+                removeFromList('Currently Reading', slug);
+                renderContinueReading(heroEl || $('#md-hero'));
+            });
+        });
+    }
+
+    function openListPicker(item, onChange) {
+        let wrap = document.getElementById('md-list-picker');
+        if (!wrap) {
+            wrap = document.createElement('div');
+            wrap.id = 'md-list-picker';
+            wrap.className = 'md-modal-backdrop';
+            wrap.addEventListener('click', e => { if (e.target === wrap) wrap.classList.remove('open'); });
+            document.body.appendChild(wrap);
+        }
+        const esc = s => String(s || '').replace(/</g, '&lt;');
+        const escA = s => String(s || '').replace(/"/g, '&quot;');
+        const render = () => {
+            const lib = getLibrary();
+            const rows = Object.keys(lib).map(name => {
+                const has = lib[name].some(x => x.slug === item.slug);
+                return `<label class="md-picker-row${has ? ' is-checked' : ''}">
+                    <span class="md-picker-left">
+                        <span class="md-picker-box" aria-hidden="true">${has ? ICON.check : ''}</span>
+                        <span class="md-picker-name">${esc(name)}</span>
+                    </span>
+                    <span class="md-picker-cnt">${lib[name].length}</span>
+                    <input type="checkbox" class="md-picker-cb" data-list="${escA(name)}" ${has ? 'checked' : ''}>
+                </label>`;
+            }).join('');
+            wrap.innerHTML = `<div class="md-modal md-picker-modal" role="dialog" aria-label="Save to list">
+                <div class="md-modal-hd">
+                    <div class="md-modal-title-wrap">
+                        <h3>Save to List</h3>
+                        <span class="md-modal-sub" title="${escA(item.title)}">${esc(item.title)}</span>
+                    </div>
+                    <button type="button" class="md-modal-close" aria-label="Close">${ICON.stop}</button>
+                </div>
+                <div class="md-modal-bd">
+                    <div class="md-picker-list">${rows}</div>
+                    <div class="md-lib-new-row">
+                        <input type="text" class="md-search-input" placeholder="New list name…">
+                        <button type="button">Add</button>
+                    </div>
+                </div>
+            </div>`;
+            $('.md-modal-close', wrap).addEventListener('click', () => wrap.classList.remove('open'));
+            $$('input.md-picker-cb', wrap).forEach(cb => {
+                cb.addEventListener('change', () => {
+                    const ln = cb.dataset.list;
+                    if (cb.checked) upsertInList(ln, { ...item, addedAt: Date.now() });
+                    else removeFromList(ln, item.slug);
+                    if (onChange) onChange();
+                    render();
+                });
+            });
+            const inp = $('.md-lib-new-row input', wrap);
+            $('.md-lib-new-row button', wrap).addEventListener('click', () => {
+                const name = inp.value.trim();
+                if (!name) return;
+                upsertInList(name, { ...item, addedAt: Date.now() });
+                if (onChange) onChange();
+                render();
+            });
+        };
+        render();
+        wrap.classList.add('open');
+    }
+
+    function openLibraryModal() {
+        let wrap = document.getElementById('md-lib-modal');
+        if (!wrap) {
+            wrap = document.createElement('div');
+            wrap.id = 'md-lib-modal';
+            wrap.className = 'md-modal-backdrop';
+            wrap.addEventListener('click', e => { if (e.target === wrap) wrap.classList.remove('open'); });
+            document.body.appendChild(wrap);
+        }
+        let activeTab = 'Currently Reading';
+        const esc = s => String(s || '').replace(/</g, '&lt;');
+        const escA = s => String(s || '').replace(/"/g, '&quot;');
+        const render = () => {
+            const lib = getLibrary();
+            const names = Object.keys(lib);
+            if (!lib[activeTab]) activeTab = names[0] || 'Currently Reading';
+            const covers = getCoverCache();
+            const items = lib[activeTab] || [];
+            const tabsHtml = names.map(n =>
+                `<button type="button" class="md-lib-tab${n === activeTab ? ' active' : ''}" data-tab="${escA(n)}">${esc(n)} (${lib[n].length})</button>`
+            ).join('');
+            const gridHtml = items.length ? items.map(it => {
+                const img = it.cover || covers[it.slug] || '';
+                const href = it.chapterUrl || it.url || '#';
+                return `<div class="md-lib-item">
+                    <button type="button" class="md-cr-rm" data-rm="${escA(it.slug)}" title="Remove from list">&times;</button>
+                    <a href="${escA(href)}" style="text-decoration:none;color:inherit">
+                        <div class="md-lib-thumb">${img ? `<img src="${escA(img)}" alt="" loading="lazy">` : ''}</div>
+                        <div class="md-lib-info">${esc(it.title || it.slug)}</div>
+                    </a>
+                </div>`;
+            }).join('') : '<p class="md-lib-empty">No series in this list yet.</p>';
+
+            wrap.innerHTML = `<div class="md-modal" role="dialog" aria-label="Library">
+                <div class="md-modal-hd">
+                    <h3>Library</h3>
+                    <button type="button" class="md-lib-tab md-lib-bkp-btn" aria-label="Reading backups" data-md-reading-backups>Backups</button>
+                    <button type="button" class="md-modal-close" aria-label="Close">${ICON.stop}</button>
+                </div>
+                <div class="md-modal-bd">
+                    <div class="md-lib-tabs">${tabsHtml}</div>
+                    <div class="md-lib-grid">${gridHtml}</div>
+                    <div class="md-lib-new-row">
+                        <input type="text" class="md-search-input" placeholder="Create custom list…">
+                        <button type="button">Create</button>
+                    </div>
+                </div>
+            </div>`;
+            const dlg = $('.md-modal', wrap);
+            if (dlg) dlg.addEventListener('reading-library-updated', () => {
+                render();
+                try { renderContinueReading($('#md-hero')); } catch (_) {}
+            });
+            $('.md-modal-close', wrap).addEventListener('click', () => wrap.classList.remove('open'));
+            $$('.md-lib-tab[data-tab]', wrap).forEach(t => t.addEventListener('click', () => { activeTab = t.dataset.tab; render(); }));
+            $$('.md-cr-rm', wrap).forEach(b => b.addEventListener('click', () => { removeFromList(activeTab, b.dataset.rm); render(); }));
+            const inp = $('.md-lib-new-row input', wrap);
+            $('.md-lib-new-row button', wrap).addEventListener('click', () => {
+                const name = inp.value.trim();
+                if (!name) return;
+                const l = getLibrary();
+                if (!l[name]) l[name] = [];
+                setLibrary(l);
+                activeTab = name;
+                render();
+            });
+        };
+        render();
+        wrap.classList.add('open');
+    }
+
+    function decorateLibraryButtons() {
+        // 1. Header Bookmark button next to #md-theme
+        const slot = themeSlot();
+        if (slot && !document.getElementById('md-lib-btn')) {
+            const btn = document.createElement('button');
+            btn.id = 'md-lib-btn';
+            btn.type = 'button';
+            btn.className = 'md-hdr-btn';
+            btn.title = 'Library & Backups';
+            btn.setAttribute('aria-label', 'Open Library');
+            btn.innerHTML = ICON.bookmark;
+            btn.addEventListener('click', () => openLibraryModal());
+            const th = document.getElementById('md-theme');
+            if (th && th.parentNode === slot.parent) slot.parent.insertBefore(btn, th);
+            else slot.parent.appendChild(btn);
+        }
+
+        // 2. Quick-save + button on catalog cards (.updates-element, .owl-element)
+        $$('.updates-element, .owl-element').forEach(card => {
+            if (card.closest(UI_ZONES) || card.querySelector('.md-lib-save')) return;
+            const a = card.querySelector('a[href*="/manga/"], a[href*="/title/"]');
+            const img = card.querySelector('img');
+            if (!a || !img) return;
+            const thumbHost = img.closest('.updates-element-thumb, .thumb, a') || card;
+            if (thumbHost.querySelector('.md-lib-save')) return;
+            const url = new URL(a.href, location.origin).href;
+            const slug = seriesSlugFromUrl(url);
+            const title = toTitleCase((a.getAttribute('title') || card.querySelector('h2, h3, .title')?.textContent || a.textContent || '').replace(/\s+/g, ' ').trim());
+            const cover = img.getAttribute('data-src') || img.currentSrc || img.src || '';
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'md-lib-save' + (isInAnyList(slug) ? ' is-saved' : '');
+            btn.title = 'Save to list';
+            btn.setAttribute('aria-label', 'Save ' + title + ' to list');
+            btn.innerHTML = isInAnyList(slug) ? ICON.bookmarkFill : ICON.plus;
+            btn.addEventListener('click', e => {
+                e.preventDefault();
+                e.stopPropagation();
+                openListPicker({ slug, title, url, cover }, () => {
+                    const saved = isInAnyList(slug);
+                    btn.classList.toggle('is-saved', saved);
+                    btn.innerHTML = saved ? ICON.bookmarkFill : ICON.plus;
+                });
+            });
+            thumbHost.style.position = 'relative';
+            thumbHost.appendChild(btn);
         });
 
-        heroEl.after(sec);
+        // 3. Full-width Add to List button on series overview pages
+        if (PAGE() === 'overview' && !document.getElementById('md-ov-lib-btn')) {
+            const host = $('#manga-info-rightColumn') || $('#manga-info-stats')?.parentElement || $('#manga-info-container');
+            if (host) {
+                const slug = seriesSlugFromUrl(location.href);
+                const title = toTitleCase(($('#manga-info-rightColumn h1, h1')?.textContent || document.title.split(' - ')[0] || '').trim());
+                const cover = ($('#manga-info-container img')?.currentSrc || $('#manga-info-container img')?.src || document.querySelector('meta[property="og:image"]')?.content || '');
+                const btn = document.createElement('button');
+                btn.id = 'md-ov-lib-btn';
+                btn.type = 'button';
+                btn.className = 'md-ov-lib-btn';
+                const syncOv = () => {
+                    const saved = isInAnyList(slug);
+                    btn.classList.toggle('is-saved', saved);
+                    btn.innerHTML = (saved ? ICON.bookmarkFill : ICON.bookmark) + `<span>${saved ? 'In Library' : 'Add to List'}</span>`;
+                };
+                syncOv();
+                btn.addEventListener('click', () => {
+                    openListPicker({ slug, title, url: location.href, cover }, syncOv);
+                });
+                const stats = $('#manga-info-stats', host);
+                if (stats) stats.after(btn);
+                else host.appendChild(btn);
+            }
+        }
     }
 
     /* ---------- Netflix-style hero banner: timed carousel for "Most Viewed Today" ---------- */
@@ -5931,6 +6924,8 @@
         pause: SVG('<path d="M8 5v14M16 5v14"/>'),
         sun: SVG('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>'),
         moon: SVG('<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>'),
+        bookmark: SVG('<path d="M6 4h12v17l-6-4-6 4V4z"/>'),
+        bookmarkFill: SVG('<path d="M6 4h12v17l-6-4-6 4V4z" fill="currentColor"/>'),
     };
 
     const reader = { zoom: 1, bg: 'paper', dock: null, dl: null };
@@ -6874,10 +7869,11 @@
         try { purgeMembershipPopup(); } catch (e) {}
         try { setupChrome(); } catch (e) { console.warn('[MD] chrome', e); }
         try { setupThemeToggle(); } catch (e) { console.warn('[MD] theme', e); }
+        try { harvestCovers(); decorateLibraryButtons(); } catch (e) { console.warn('[MD] lib', e); }
         try { commentsTweaks(); faviconOnce(); } catch (e) { console.warn('[MD] extras', e); }
         try {
             const page = PAGE();
-            if (page === 'list' || page === 'translations') { removeNovels(); buildHero(); organize(); repositionSeeMore(); setupBookmarks(); }
+            if (page === 'list' || page === 'translations') { removeNovels(); buildHero(); organize(); repositionSeeMore(); setupBookmarks(); try { renderContinueReading($('#md-hero')); } catch (_) {} }
             else if (page === 'overview') setupOverview();
             else if (page === 'chapter') { purgeDiscord(); purgeMembershipPopup(); (isNovelChapter() ? setupNovelReader : setupReader)(); }
             addExtras(); setupModeToggle();
@@ -6901,8 +7897,7 @@
             purgeMembershipPopup();
         }
         // ignore our own widgets (progress text updates etc.) so they don't re-trigger a full pass
-        if (muts.every(m => { const el = m.target.nodeType === 1 ? m.target : m.target.parentElement; return el && el.closest('#md-hero, #md-dock, #md-toast, #md-scrim, #md-sel-bar'); })) return;
+        if (muts.every(m => { const el = m.target.nodeType === 1 ? m.target : m.target.parentElement; return el && el.closest('#md-hero, #md-continue-reading, #md-dock, #md-toast, #md-scrim, #md-sel-bar, .md-modal-backdrop'); })) return;
         schedule();
     }).observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
 })();
-
