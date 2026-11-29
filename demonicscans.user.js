@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         DemonicScans Neobrutalism + De-bloat
 // @namespace    https://github.com/17Arigato-jwd/neobrutal-scans
-// @version      2026-11-29.10
+// @version      2026-11-29.11
 // @description  Neobrutalist skin for DemonicScans (comic + novel sides): removes ads/popups/account UI/community links, comic<->novel switch, novel reader formatting, adds reader tools (zoom, background, .cbz download) and multi-chapter select + zip download.
 // @author       17Arigato-jwd
 // @homepageURL  https://github.com/17Arigato-jwd/neobrutal-scans
@@ -1677,7 +1677,7 @@
             border: var(--bw) solid var(--bd); border-radius: 10px; box-shadow: var(--sh-sm);
             font: 800 13px/1.2 'DM Sans', sans-serif; text-transform: uppercase; letter-spacing: .05em;
             text-decoration: none !important; cursor: pointer;
-            background: var(--card); color: var(--ink) !important;
+            background: var(--card) !important; color: var(--ink) !important;
             transition: transform .12s ease, box-shadow .12s ease, background-color .14s ease;
         }
         #md-novel-ov .md-nov-cta.primary { background: var(--lime); color: #fff !important; }
@@ -4677,6 +4677,7 @@
         html[data-md-page="chapter"] .chapter-info:has(h1),
         html[data-md-page="chapter"][data-md-mode="novels"] .chapter-info { display: none !important; }
         html[data-md-nr] [data-md-ntext][data-md-ntext][data-md-ntext] { padding-top: 36px !important; padding-bottom: 64px !important; }
+        #disqus_thread, #discuscontainer:has(#disqus_thread), center:has(#disqus_thread) { display: none !important; }
         html[data-md-page="chapter"][data-md-stretch="1"] img.imgholder {
             width: 100% !important; max-width: 100% !important; border-inline: 0 !important;
         }
@@ -8457,12 +8458,13 @@
             '</div>' +
             '<div class="md-rb-title"><b></b><button type="button" class="md-rb-chap" title="Switch chapter (C)"></button></div>' +
             '<div class="md-rb-right">' +
-                '<button type="button" class="md-rb-btn" data-k="comments" title="Jump to comments">' + ICON.chat + '<span class="md-rb-lbl">Comments</span></button>' +
+                ((!novel || $('#cw-comments')) ? '<button type="button" class="md-rb-btn" data-k="comments" title="Jump to comments">' + ICON.chat + '<span class="md-rb-lbl">Comments</span></button>' : '') +
                 '<button type="button" class="md-rb-btn" data-k="settings" title="Reader settings">' + ICON.gear + '<span class="md-rb-lbl">Settings</span></button>' +
             '</div>';
         document.body.appendChild(bar);
         $('[data-k="library"]', bar).addEventListener('click', () => openLibraryModal());
-        $('[data-k="comments"]', bar).addEventListener('click', () => {
+        const cBtn = $('[data-k="comments"]', bar);
+        if (cBtn) cBtn.addEventListener('click', () => {
             const target = $('#cw-comments') || $('#discuscontainer') || $('#comments-section');
             if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
             else toast('No comments section on this page');
@@ -8789,7 +8791,6 @@
             '<span class="md-sep"></span>' +
             btn('auto', ICON.play, 'Auto-scroll', 'Scroll') +
             swapBtn('fullscreen', ICON.expand, ICON.compress, 'Fullscreen (F)') +
-            btn('panel', ICON.gear, 'Reading settings (S)', 'Settings') +
             btn('txt', ICON.down, 'Save this chapter as .txt', '.txt') +
             btn('top', ICON.up, 'Back to top');
         document.body.appendChild(d);
@@ -8867,7 +8868,7 @@
         rootEl.querySelectorAll('h4, p, div, span').forEach(el => {
             if (el.closest && (el.closest('#cw-comments') || el.closest('#discuscontainer') || el.matches('.main-width'))) return;
             const txt = el.textContent || '';
-            if (/discord\.gg|in our discord server|contact slayer/i.test(txt)) {
+            if (/discord\.gg|in our discord server|contact slayer|unable to load disqus/i.test(txt)) {
                 el.remove();
             }
         });
