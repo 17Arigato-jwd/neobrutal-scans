@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         DemonicScans Neobrutalism + De-bloat
 // @namespace    https://github.com/17Arigato-jwd/neobrutal-scans
-// @version      2026-11-29.13
+// @version      2026-11-29.14
 // @description  Neobrutalist skin for DemonicScans (comic + novel sides): removes ads/popups/account UI/community links, comic<->novel switch, novel reader formatting, adds reader tools (zoom, background, .cbz download) and multi-chapter select + zip download.
 // @author       17Arigato-jwd
 // @homepageURL  https://github.com/17Arigato-jwd/neobrutal-scans
@@ -4711,18 +4711,21 @@
         }
         #md-loader.is-done .md-ld-card { transform: scale(0.96) translateY(4px); opacity: 0; }
         #md-loader .md-ld-crest {
-            width: 40px; height: 40px; flex: 0 0 40px;
-            display: grid; place-items: center;
-            background: var(--cream, #2f2354);
-            border: 2.5px solid var(--bd, #000); border-radius: 9px;
+            width: 44px; height: 44px; flex: 0 0 44px;
+            display: grid; place-items: center; overflow: hidden;
+            background: #161616;
+            border: 2.5px solid var(--bd, #000); border-radius: 10px;
             box-shadow: 2px 2px 0 var(--bd, #000);
             color: var(--yellow, #7c5cff);
         }
-        html[data-md-mode="novels"] #md-loader .md-ld-crest { color: var(--lime, #238c7c); }
-        #md-loader .md-ld-crest svg { width: 24px; height: 24px; display: block; }
-        #md-loader .md-ld-core {
-            transform-origin: 12px 13px;
-            animation: mdCrestPulse 1.15s cubic-bezier(.4, 0, .2, 1) infinite;
+        #md-loader .md-ld-crest img {
+            width: 32px !important; height: 32px !important; object-fit: contain !important; display: block !important;
+            border: 0 !important; box-shadow: none !important; margin: 0 !important;
+            animation: mdLogoPulse 1.25s ease-in-out infinite;
+        }
+        @keyframes mdLogoPulse {
+            0%, 100% { transform: scale(0.92); opacity: .88; }
+            50% { transform: scale(1.07); opacity: 1; }
         }
         #md-loader .md-ld-body { display: flex; flex-direction: column; gap: 6px; min-width: 158px; }
         #md-loader .md-ld-top { display: flex; align-items: center; gap: 7px; }
@@ -4759,7 +4762,7 @@
             45% { background: var(--bar-c); transform: scaleY(1.15); }
         }
         @media (prefers-reduced-motion: reduce) {
-            #md-loader .md-ld-core, #md-loader .md-ld-bars span { animation: none !important; }
+            #md-loader .md-ld-crest img, #md-loader .md-ld-bars span { animation: none !important; }
         }
 
         /* Hide native scrollbar in chapter reader (replaced by #md-progress rail) */
@@ -9252,11 +9255,7 @@
         el.innerHTML =
             '<div class="md-ld-card">' +
                 '<div class="md-ld-crest" aria-hidden="true">' +
-                    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">' +
-                        '<path d="M5 4c0 4.5 2.5 6.5 7 6.5S19 8.5 19 4"/>' +
-                        '<path d="M4 11.5 12 21l8-9.5"/>' +
-                        '<polygon class="md-ld-core" points="12,9 15.5,13 12,17 8.5,13" fill="currentColor" stroke="none"/>' +
-                    '</svg>' +
+                    '<img src="/img/logo.png" alt="" decoding="async">' +
                 '</div>' +
                 '<div class="md-ld-body">' +
                     '<div class="md-ld-top">' +
