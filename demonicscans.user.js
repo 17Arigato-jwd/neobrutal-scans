@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         DemonicScans Neobrutalism + De-bloat
 // @namespace    https://github.com/17Arigato-jwd/neobrutal-scans
-// @version      2026-11-29.15
+// @version      2026-11-29.16
 // @description  Neobrutalist skin for DemonicScans (comic + novel sides): removes ads/popups/account UI/community links, comic<->novel switch, novel reader formatting, adds reader tools (zoom, background, .cbz download) and multi-chapter select + zip download.
 // @author       17Arigato-jwd
 // @homepageURL  https://github.com/17Arigato-jwd/neobrutal-scans
@@ -1905,7 +1905,10 @@
         #md-dock [data-act="auto"][data-on="1"] { background: var(--lime) !important; }
 
         @media (max-width: 760px) {
-            #md-mode { display: none !important; }
+            #md-mode {
+                left: auto; right: 14px; bottom: calc(16px + env(safe-area-inset-bottom)); width: 66px; height: 66px; padding: 0;
+                flex-direction: column; justify-content: center; gap: 2px; border-radius: 50%; box-shadow: 4px 4px 0 var(--bd);
+            }
             #md-mode svg { width: 26px; height: 26px; }
             #md-mode small { display: none; }
             #md-mode b { font-size: 9.5px; letter-spacing: .06em; }
@@ -3375,15 +3378,13 @@
             box-sizing: border-box !important;
             transition: transform 0.14s ease, background-color 0.15s ease, color 0.15s ease !important;
         }
-        .md-hdr-mode-btn { display: none !important; text-decoration: none !important; }
         @media (max-width: 768px) {
-            .md-hdr-mode-btn { display: inline-flex !important; }
             .md-hdr-btn {
                 width: 38px !important;
                 height: 38px !important;
                 min-width: 38px !important;
                 min-height: 38px !important;
-                margin: 0 !important;
+                margin: 0 0 0 8px !important;
             }
         }
         .md-hdr-btn:hover { background: var(--yellow) !important; color: #000 !important; }
@@ -5582,7 +5583,8 @@
         #md-theme .md-th-i { display: none !important; }
         #md-theme .md-th-sw { display: block !important; position: relative !important; width: 100% !important; height: 100% !important; background: var(--cream) !important; }
         #md-theme .md-th-knob {
-            position: absolute !important; top: 3px !important; left: 3px !important; width: 26px !important; height: 26px !important;
+            position: absolute !important; top: 0 !important; bottom: 0 !important; left: 3px !important; margin: auto 0 !important;
+            width: 26px !important; height: 26px !important;
             box-sizing: border-box !important; border-radius: 50% !important;
             background: var(--yellow) !important; border: var(--bw) solid var(--bd) !important;
             display: grid !important; place-items: center !important;
@@ -5599,9 +5601,9 @@
         html[data-md-theme="dark"] #md-theme .md-th-sun { opacity: 0; transform: rotate(70deg) scale(.4); }
         body > #md-theme { position: fixed; top: 10px; right: 14px; z-index: 101; margin: 0 !important; }   /* only if no header was found */
         @media (max-width: 768px) {
-            #md-theme { width: 60px !important; height: 38px !important; margin: 0 !important; flex: 0 0 auto !important; }
-            #md-theme .md-th-knob { top: 3px !important; left: 3px !important; width: 26px !important; height: 26px !important; }
-            html[data-md-theme="dark"] #md-theme .md-th-knob { transform: translateX(22px) !important; }
+            #md-theme { width: 62px !important; min-width: 62px !important; height: 38px !important; min-height: 38px !important; margin: 0 0 0 8px !important; flex: 0 0 auto !important; }
+            #md-theme .md-th-knob { top: 0 !important; bottom: 0 !important; left: 3px !important; margin: auto 0 !important; width: 26px !important; height: 26px !important; }
+            html[data-md-theme="dark"] #md-theme .md-th-knob { transform: translateX(26px) !important; }
             #md-theme .md-th-knob svg { width: 14px !important; height: 14px !important; }
         }
     `;
@@ -7116,19 +7118,6 @@
     function decorateLibraryButtons() {
         // 1. Header Bookmark button next to #md-theme
         const slot = themeSlot();
-        if (slot && !document.getElementById('md-hdr-mode') && !slot.parent.closest('#md-nov-nav')) {
-            const toN = root.dataset.mdMode !== 'novels';
-            const mb = document.createElement('a');
-            mb.id = 'md-hdr-mode';
-            mb.className = 'md-hdr-btn md-hdr-mode-btn';
-            mb.href = toN ? '/lastnvupdates.php' : '/';
-            mb.title = toN ? 'Switch to Novels' : 'Back to Comics';
-            mb.setAttribute('aria-label', mb.title);
-            mb.innerHTML = toN ? ICON.book : ICON.comic;
-            const th = document.getElementById('md-theme');
-            if (th && th.parentNode === slot.parent) slot.parent.insertBefore(mb, th);
-            else slot.parent.appendChild(mb);
-        }
         if (slot && !document.getElementById('md-lib-btn')) {
             const btn = document.createElement('button');
             btn.id = 'md-lib-btn';

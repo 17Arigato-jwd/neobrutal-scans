@@ -718,6 +718,34 @@ test('mangaread.user.js suppresses reader membership promo, #subpanel, and .paym
     assert(mangareadCode.includes('reader-membership-open'), 'Missing reader-membership-open handling in mangaread purgeAdContainers');
 });
 
+// 12. DemonicScans Library, Reader Navigation & Novel Overhaul
+console.log('\n\x1b[36m[Group 12: DemonicScans Library, Reader Navigation & Novel Overhaul]\x1b[0m');
+test('demonicscans.user.js implements document-start loading curtain with #md-loader', () => {
+    assert(demonicCode.includes('#md-loader'), 'Missing #md-loader styling in demonicscans');
+    assert(demonicCode.includes('function initLoadingCurtain'), 'Missing initLoadingCurtain helper in demonicscans');
+});
+
+test('demonicscans.user.js implements local library modal #md-lib-modal and #md-list-picker', () => {
+    assert(demonicCode.includes('#md-lib-modal'), 'Missing #md-lib-modal in demonicscans');
+    assert(demonicCode.includes('#md-list-picker'), 'Missing #md-list-picker in demonicscans');
+    assert(demonicCode.includes('function openLibraryModal'), 'Missing openLibraryModal in demonicscans');
+    assert(demonicCode.includes('function openListPicker'), 'Missing openListPicker in demonicscans');
+    assert(demonicCode.includes('function getCoverCache'), 'Missing getCoverCache in demonicscans');
+});
+
+test('demonicscans.user.js implements synchronized reader top bar #md-rbar and clamped progress rail #md-progress', () => {
+    assert(demonicCode.includes('#md-rbar'), 'Missing #md-rbar styling in demonicscans');
+    assert(demonicCode.includes('#md-progress'), 'Missing #md-progress styling in demonicscans');
+    assert(demonicCode.includes('function buildReaderBar'), 'Missing buildReaderBar in demonicscans');
+    assert(demonicCode.includes('function setupProgressRail'), 'Missing setupProgressRail in demonicscans');
+});
+
+test('demonicscans.user.js implements literary novel overview synthesis #md-novel-ov', () => {
+    assert(demonicCode.includes('#md-novel-ov'), 'Missing #md-novel-ov in demonicscans');
+    assert(demonicCode.includes('function buildNovelOverview'), 'Missing buildNovelOverview in demonicscans');
+    assert(demonicCode.includes('isNovelChapter'), 'Missing isNovelChapter in demonicscans');
+});
+
 // Summary
 console.log('\n----------------------------------------');
 if (failed === 0) {
