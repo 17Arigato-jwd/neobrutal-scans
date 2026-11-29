@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         DemonicScans Neobrutalism + De-bloat
 // @namespace    https://github.com/17Arigato-jwd/neobrutal-scans
-// @version      2026-11-29.4
+// @version      2026-11-29.5
 // @description  Neobrutalist skin for DemonicScans (comic + novel sides): removes ads/popups/account UI/community links, comic<->novel switch, novel reader formatting, adds reader tools (zoom, background, .cbz download) and multi-chapter select + zip download.
 // @author       17Arigato-jwd
 // @homepageURL  https://github.com/17Arigato-jwd/neobrutal-scans
@@ -3425,6 +3425,7 @@
         /* Wider, cleaner Library modal with single-row scrollable tabs & pinned footer */
         #md-lib-modal .md-modal { width: min(760px, 94vw) !important; }
         .md-lib-tabs-bar {
+            position: relative;
             display: flex;
             flex-wrap: nowrap;
             gap: 8px;
@@ -4503,6 +4504,19 @@
         }
         #md-toast.show { opacity: 1; }
 
+        /* Hide native scrollbar in chapter reader (replaced by #md-progress rail) */
+        html[data-md-page="chapter"],
+        html[data-md-page="chapter"] body {
+            scrollbar-width: none !important;
+            -ms-overflow-style: none !important;
+        }
+        html[data-md-page="chapter"]::-webkit-scrollbar,
+        html[data-md-page="chapter"] body::-webkit-scrollbar {
+            display: none !important;
+            width: 0 !important;
+            height: 0 !important;
+        }
+
         /* Synced Reader Top Bar (#md-rbar), Clamped Progress Rail (#md-progress), Icon Swaps & Modals */
         html[data-md-page="chapter"]:not([data-md-mode="novel"]) body > nav { display: none !important; }
         html[data-md-page="chapter"]:not([data-md-mode="novel"]) .chapter-info:has(h1) { display: none !important; }
@@ -4776,6 +4790,90 @@
         #cw-comments dialog.cw-dialog .dialog-head { display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; background: var(--yellow); color: #000000; border-bottom: var(--bw) solid var(--bd); }
         #cw-comments dialog.cw-dialog h3 { margin: 0; font-weight: 900; text-transform: uppercase; color: #000000; }
         #cw-comments dialog.cw-dialog #cw-dialog-body { padding: 14px 16px; color: #ffffff; }
+
+        /* Comments readability & contrast polish (dark/light aware, elevated comment cards, legible spoilers) */
+        html[data-md-theme="dark"] #cw-comments .widget-head,
+        html[data-md-theme="dark"] #cw-comments .widget-head .eyebrow,
+        html[data-md-theme="dark"] #cw-comments .widget-head #cw-title,
+        html[data-md-theme="dark"] #cw-comments dialog.cw-dialog .dialog-head,
+        html[data-md-theme="dark"] #cw-comments dialog.cw-dialog h3 {
+            color: #ffffff !important; -webkit-text-fill-color: #ffffff !important;
+        }
+        #cw-comments .widget-head button,
+        #cw-comments .widget-head button * {
+            background: #141222 !important; color: #ffffff !important; -webkit-text-fill-color: #ffffff !important;
+            border-color: #000000 !important;
+        }
+        #cw-comments .widget-head button:hover,
+        #cw-comments .widget-head button:hover * {
+            background: #231f3b !important; color: #ffffff !important; -webkit-text-fill-color: #ffffff !important;
+        }
+        #cw-comments .discussion-toolbar {
+            background: #0d0c14 !important; border-block: 2px solid #242038 !important; padding: 12px 18px !important;
+        }
+        #cw-comments .sort-tabs { border: 2px solid #2e2948 !important; }
+        #cw-comments .sort-tabs button { background: #151324 !important; color: #d6d2eb !important; -webkit-text-fill-color: #d6d2eb !important; }
+        #cw-comments .sort-tabs button + button { border-left: 2px solid #2e2948 !important; }
+        html[data-md-theme="dark"] #cw-comments .sort-tabs button[aria-pressed="true"],
+        html[data-md-theme="dark"] #cw-comments button:hover:not(:disabled) {
+            color: #ffffff !important; -webkit-text-fill-color: #ffffff !important;
+        }
+        #cw-comments label.search svg { stroke: #a8a2c4 !important; }
+        #cw-comments label.search input {
+            background: #151324 !important; border: 2px solid #2e2948 !important; color: #ffffff !important;
+        }
+        #cw-comments label.search input::placeholder { color: #8f89ad !important; -webkit-text-fill-color: #8f89ad !important; }
+        #cw-comments .manual-refresh { background: #151324 !important; border: 2px solid #2e2948 !important; }
+        #cw-comments #cw-list { gap: 10px !important; padding: 14px 18px 18px !important; }
+        #cw-comments .cw-comment {
+            padding: 0 !important; border: 2px solid #242038 !important; border-radius: 10px !important;
+            box-shadow: 0 2px 0 #141122 !important; overflow: hidden;
+        }
+        #cw-comments .comment-main {
+            background: #11101b !important; padding: 13px 15px !important; gap: 12px !important;
+        }
+        #cw-comments .cw-avatar { border: 2px solid #2e2948 !important; }
+        #cw-comments .cw-name { font: 800 14px/1.25 'DM Sans', sans-serif !important; color: #ffffff !important; }
+        #cw-comments .cw-time { color: #a9a3c4 !important; font: 600 11.5px/1 'JetBrains Mono', monospace !important; }
+        #cw-comments .comment-collapse {
+            background: #1a1829 !important; border: 1.5px solid #353052 !important; color: #d6d2eb !important;
+        }
+        #cw-comments .cw-comment-body { margin-top: 7px !important; }
+        #cw-comments .cw-text {
+            font: 500 14.5px/1.62 'DM Sans', sans-serif !important; color: #f2f1f8 !important;
+            -webkit-text-fill-color: #f2f1f8 !important;
+        }
+        #cw-comments .cw-replies {
+            margin: 0 !important; padding: 10px 14px 12px 24px !important; background: #0b0a12 !important;
+            border-top: 1.5px solid #242038 !important; border-left: 3px solid var(--yellow) !important;
+        }
+        #cw-comments .cw-replies .cw-comment { border: 1.5px solid #2a2542 !important; }
+        #cw-comments .cw-replies .comment-main { background: #141221 !important; padding: 11px 13px !important; }
+        #cw-comments .cw-spoiler {
+            display: inline-flex !important; align-items: center !important; gap: 6px !important;
+            min-height: 28px !important; padding: 4px 11px !important; margin: 2px 0 !important;
+            border-radius: 7px !important; font: 700 11.5px/1.35 'JetBrains Mono', monospace !important;
+            letter-spacing: .03em !important; text-align: left !important; white-space: pre-wrap !important;
+            transition: background-color .15s ease, border-color .15s ease !important;
+        }
+        #cw-comments .cw-spoiler[aria-expanded="false"] {
+            background: #1c1830 !important; color: #d8ceff !important; -webkit-text-fill-color: #d8ceff !important;
+            border: 1.5px dashed #8a73ff !important; box-shadow: none !important;
+        }
+        #cw-comments .cw-spoiler[aria-expanded="false"]:empty::before {
+            content: "SPOILER · CLICK TO REVEAL";
+            color: #d8ceff; -webkit-text-fill-color: #d8ceff;
+        }
+        #cw-comments .cw-spoiler[aria-expanded="false"]:hover {
+            background: #292247 !important; border-color: #b4a3ff !important;
+        }
+        #cw-comments .cw-spoiler[aria-expanded="true"] {
+            background: #191629 !important; color: #ffffff !important; -webkit-text-fill-color: #ffffff !important;
+            border: 1.5px solid #6d4aff !important; font-family: 'DM Sans', sans-serif !important;
+            font-size: 14px !important; font-weight: 500 !important; letter-spacing: 0 !important;
+        }
+        #cw-comments .widget-footer { background: #0d0c14 !important; border-top: 2px solid #242038 !important; }
+        #cw-comments .widget-footer p { color: #a9a3c4 !important; }
 
         /* ---------- Small screens ---------- */
         @media (max-width: 760px) {
@@ -6355,8 +6453,12 @@
             if (tabsBar && activeBtn) {
                 tabsBar.scrollLeft = prevScroll;
                 requestAnimationFrame(() => {
-                    const target = activeBtn.offsetLeft - (tabsBar.clientWidth - activeBtn.offsetWidth) / 2;
-                    tabsBar.scrollTo({ left: Math.max(0, target), behavior: smoothTabScroll ? 'smooth' : 'auto' });
+                    const barRect = tabsBar.getBoundingClientRect();
+                    const btnRect = activeBtn.getBoundingClientRect();
+                    const delta = (btnRect.left + btnRect.width / 2) - (barRect.left + barRect.width / 2);
+                    const maxScroll = Math.max(0, tabsBar.scrollWidth - tabsBar.clientWidth);
+                    const target = Math.max(0, Math.min(maxScroll, tabsBar.scrollLeft + delta));
+                    tabsBar.scrollTo({ left: target, behavior: smoothTabScroll ? 'smooth' : 'auto' });
                 });
             }
             items.forEach(it => {
