@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         DemonicScans Neobrutalism + De-bloat
 // @namespace    https://github.com/17Arigato-jwd/neobrutal-scans
-// @version      2026-11-29.9
+// @version      2026-11-29.10
 // @description  Neobrutalist skin for DemonicScans (comic + novel sides): removes ads/popups/account UI/community links, comic<->novel switch, novel reader formatting, adds reader tools (zoom, background, .cbz download) and multi-chapter select + zip download.
 // @author       17Arigato-jwd
 // @homepageURL  https://github.com/17Arigato-jwd/neobrutal-scans
@@ -4673,8 +4673,10 @@
         }
 
         /* Synced Reader Top Bar (#md-rbar), Clamped Progress Rail (#md-progress), Icon Swaps & Modals */
-        html[data-md-page="chapter"]:not([data-md-mode="novels"]) body > nav { display: none !important; }
-        html[data-md-page="chapter"]:not([data-md-mode="novels"]) .chapter-info:has(h1) { display: none !important; }
+        html[data-md-page="chapter"] body > nav { display: none !important; }
+        html[data-md-page="chapter"] .chapter-info:has(h1),
+        html[data-md-page="chapter"][data-md-mode="novels"] .chapter-info { display: none !important; }
+        html[data-md-nr] [data-md-ntext][data-md-ntext][data-md-ntext] { padding-top: 36px !important; padding-bottom: 64px !important; }
         html[data-md-page="chapter"][data-md-stretch="1"] img.imgholder {
             width: 100% !important; max-width: 100% !important; border-inline: 0 !important;
         }
@@ -8262,31 +8264,37 @@
             rail.title = 'Reading progress (click to jump)';
             rail.innerHTML = '<div id="md-progress-fill"></div>';
             document.body.appendChild(rail);
-            rail.addEventListener('click', e => {
+            const bounds = () => {
+                const ntext = $('[data-md-ntext]');
+                if (ntext) {
+                    const r = ntext.getBoundingClientRect();
+                    return { firstTop: r.top + scrollY, lastRect: r, lastBot: r.bottom + scrollY };
+                }
                 const imgs = pageImages();
-                if (!imgs.length) return;
-                const firstTop = imgs[0].getBoundingClientRect().top + scrollY;
-                const lastBot = imgs[imgs.length - 1].getBoundingClientRect().bottom + scrollY;
+                if (!imgs.length) return null;
+                const lastRect = imgs[imgs.length - 1].getBoundingClientRect();
+                return { firstTop: imgs[0].getBoundingClientRect().top + scrollY, lastRect, lastBot: lastRect.bottom + scrollY };
+            };
+            rail.addEventListener('click', e => {
+                const b = bounds();
+                if (!b) return;
                 const rect = rail.getBoundingClientRect();
                 const ratio = Math.max(0, Math.min(1, (e.clientY - rect.top) / Math.max(1, rect.height)));
-                const targetY = firstTop + ratio * Math.max(0, lastBot - firstTop - innerHeight);
+                const targetY = b.firstTop + ratio * Math.max(0, b.lastBot - b.firstTop - innerHeight);
                 window.scrollTo({ top: targetY, behavior: 'smooth' });
             });
             const update = () => {
                 const side = store.get('progSide', 'right');
                 rail.dataset.side = side;
                 if (side === 'off') return;
-                const imgs = pageImages();
-                if (!imgs.length) { rail.style.opacity = '0'; return; }
-                const firstTop = imgs[0].getBoundingClientRect().top + scrollY;
-                const lastRect = imgs[imgs.length - 1].getBoundingClientRect();
-                const lastBot = lastRect.bottom + scrollY;
-                const span = Math.max(1, lastBot - firstTop - innerHeight);
-                const pct = Math.max(0, Math.min(100, ((scrollY - firstTop) / span) * 100));
+                const b = bounds();
+                if (!b) { rail.style.opacity = '0'; return; }
+                const span = Math.max(1, b.lastBot - b.firstTop - innerHeight);
+                const pct = Math.max(0, Math.min(100, ((scrollY - b.firstTop) / span) * 100));
                 rail.style.setProperty('--md-prog-pct', pct.toFixed(1) + '%');
-                const distFromBottom = Math.max(0, Math.round(innerHeight - lastRect.bottom));
+                const distFromBottom = Math.max(0, Math.round(innerHeight - b.lastRect.bottom));
                 rail.style.setProperty('--md-prog-bottom', distFromBottom + 'px');
-                rail.style.opacity = lastRect.bottom < 48 ? '0' : '1';
+                rail.style.opacity = b.lastRect.bottom < 48 ? '0' : '1';
             };
             let raf = 0;
             const sched = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; update(); }); };
@@ -8438,11 +8446,12 @@
 
     function buildReaderBar(ctx) {
         if (document.getElementById('md-rbar') || !document.body) { syncReaderBar(ctx); return; }
+        const novel = isNovelChapter();
         const bar = document.createElement('div');
         bar.id = 'md-rbar';
         bar.innerHTML =
             '<div class="md-rb-left">' +
-                '<a class="md-rb-btn" data-k="home" href="/" title="Home">' + ICON.home + '<span class="md-rb-lbl">Home</span></a>' +
+                `<a class="md-rb-btn" data-k="home" href="${novel ? '/lastnvupdates.php' : '/'}" title="${novel ? 'Novels' : 'Home'}">${ICON.home}<span class="md-rb-lbl">${novel ? 'Novels' : 'Home'}</span></a>` +
                 '<a class="md-rb-btn" data-k="series" href="#" title="Series page">' + ICON.list + '<span class="md-rb-lbl">Series</span></a>' +
                 '<button type="button" class="md-rb-btn" data-k="library" title="Library & Backups">' + ICON.bookmark + '<span class="md-rb-lbl">Library</span></button>' +
             '</div>' +
@@ -8458,7 +8467,10 @@
             if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
             else toast('No comments section on this page');
         });
-        $('[data-k="settings"]', bar).addEventListener('click', () => openSettingsModal());
+        $('[data-k="settings"]', bar).addEventListener('click', () => {
+            if (novel && nr.panel) nr.panel.classList.toggle('open');
+            else openSettingsModal();
+        });
         $('.md-rb-chap', bar).addEventListener('click', () => toggleChapterModal());
         syncReaderBar(ctx);
     }
@@ -8648,7 +8660,9 @@
 
     function novelContext() {
         const c = chapterContext(), a = $('.chapter-info h1 a');
-        return { series: c.series, label: c.label, title: c.label, prev: c.prev, next: c.next, seriesUrl: a ? a.href : '/lastnvupdates.php' };
+        const m = location.pathname.match(/^\/reader\/novel\/([^/]+)/i);
+        const fallbackSeries = m ? '/novel/' + m[1] : '/lastnvupdates.php';
+        return { series: c.series, label: c.label, title: c.label, prev: c.prev, next: c.next, seriesUrl: a ? a.href : fallbackSeries };
     }
 
     function nrDownloadTxt() {
@@ -8689,6 +8703,8 @@
         $$('[data-np="ta"]', p).forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === s.ta)));
         $('[data-np="indent"]', p).setAttribute('aria-pressed', String(s.indent));
         $('[data-np="sep"]', p).setAttribute('aria-pressed', String(s.sep));
+        const ps = store.get('progSide', 'right');
+        $$('[data-np="prog"]', p).forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === ps)));
         NR_SLIDERS.forEach(([k, , , , , fmt]) => {
             const r = $(`[data-np-r="${k}"]`, p), o = $(`[data-np-o="${k}"]`, p);
             if (r && document.activeElement !== r) r.value = s[k];
@@ -8710,6 +8726,7 @@
                 `<label class="np-r"><span>${label}</span><input type="range" data-np-r="${k}" min="${min}" max="${max}" step="${step}"><output data-np-o="${k}"></output></label>`).join('') +
             '<div class="np-r"><span>Align</span><div class="np-ch"><button type="button" data-np="ta" data-v="left">Left</button><button type="button" data-np="ta" data-v="justify">Justify</button>' +
             '<button type="button" data-np="indent">Indent</button><button type="button" data-np="sep">Show ===== rule</button></div></div>' +
+            '<div class="np-r"><span>Progress</span><div class="np-ch"><button type="button" data-np="prog" data-v="left">Left</button><button type="button" data-np="prog" data-v="right">Right</button><button type="button" data-np="prog" data-v="off">Off</button></div></div>' +
             '<div class="np-r"><span></span><div class="np-ch"><button type="button" data-np="reset">Reset to defaults</button></div></div>';
         document.body.appendChild(p);
         p.addEventListener('input', e => {
@@ -8727,11 +8744,12 @@
                 case 'ta': nrSet({ ta: v }); break;
                 case 'indent': nrSet({ indent: !nr.s.indent }); break;
                 case 'sep': nrSet({ sep: !nr.s.sep }); break;
+                case 'prog': store.set('progSide', v); { const rail = document.getElementById('md-progress'); if (rail && rail.__update) rail.__update(); } nrSyncPanel(); break;
                 case 'reset': nr.s = Object.assign({}, NR_DEF); store.set('nr', nr.s); nrApply(); break;
             }
         });
         document.addEventListener('pointerdown', e => {
-            if (p.classList.contains('open') && !e.target.closest('#md-np, #md-dock')) p.classList.remove('open');
+            if (p.classList.contains('open') && !e.target.closest('#md-np, #md-dock, #md-rbar [data-k="settings"]')) p.classList.remove('open');
         }, true);
     }
 
@@ -8758,15 +8776,22 @@
         nr.ctx = novelContext();
         const ctx = nr.ctx;
         buildNovelPanel();
+        buildReaderBar(ctx);
+        setupProgressRail();
         const d = nr.dock = document.createElement('div');
         d.id = 'md-dock';
         const btn = (act, icon, title, label) => `<button type="button" data-act="${act}" title="${title}" aria-label="${title}">${icon}${label ? `<span class="md-lbl">${label}</span>` : ''}</button>`;
+        const swapBtn = (act, icA, icB, title) => `<button type="button" data-act="${act}" title="${title}" aria-label="${title}"><span class="md-ic-swap"><span class="ic-a">${icA}</span><span class="ic-b">${icB}</span></span></button>`;
         d.innerHTML =
-            btn('prev', ICON.prev, 'Previous chapter (←)') + btn('next', ICON.next, 'Next chapter (→)') + '<span class="md-sep"></span>' +
-            btn('smaller', ICON.minus, 'Smaller text ([)') + btn('bigger', ICON.plus, 'Bigger text (])') + btn('panel', ICON.aa, 'Reading settings', 'Aa') +
-            btn('theme', ICON.bg, 'Cycle theme (T)') + '<span class="md-sep"></span>' +
-            btn('auto', ICON.play, 'Auto-scroll', 'Scroll') + btn('txt', ICON.down, 'Save this chapter as .txt', '.txt') +
-            btn('series', ICON.list, 'Back to the series page') + btn('top', ICON.up, 'Back to top');
+            btn('prev', ICON.prev, 'Previous chapter (←)') +
+            swapBtn('chapters', ICON.list, ICON.stop, 'Chapter list (C)') +
+            btn('next', ICON.next, 'Next chapter (→)') +
+            '<span class="md-sep"></span>' +
+            btn('auto', ICON.play, 'Auto-scroll', 'Scroll') +
+            swapBtn('fullscreen', ICON.expand, ICON.compress, 'Fullscreen (F)') +
+            btn('panel', ICON.gear, 'Reading settings (S)', 'Settings') +
+            btn('txt', ICON.down, 'Save this chapter as .txt', '.txt') +
+            btn('top', ICON.up, 'Back to top');
         document.body.appendChild(d);
         $('[data-act="prev"]', d).disabled = !ctx.prev;
         $('[data-act="next"]', d).disabled = !ctx.next;
@@ -8774,15 +8799,13 @@
             const b = e.target.closest('button[data-act]');
             if (!b || b.disabled) return;
             switch (b.dataset.act) {
-                case 'prev': location.href = ctx.prev; break;
-                case 'next': location.href = ctx.next; break;
-                case 'smaller': nrSet({ size: Math.max(13, nr.s.size - 1) }); break;
-                case 'bigger': nrSet({ size: Math.min(36, nr.s.size + 1) }); break;
-                case 'panel': nr.panel.classList.toggle('open'); break;
-                case 'theme': nrCycleTheme(); break;
+                case 'prev': if (ctx.prev) location.href = ctx.prev; break;
+                case 'chapters': toggleChapterModal(); break;
+                case 'next': if (ctx.next) location.href = ctx.next; break;
                 case 'auto': nrToggleAuto(); break;
+                case 'fullscreen': toggleFullscreen(); break;
+                case 'panel': nr.panel.classList.toggle('open'); break;
                 case 'txt': nrDownloadTxt(); break;
-                case 'series': location.href = ctx.seriesUrl; break;
                 case 'top': scrollTo({ top: 0, behavior: 'smooth' }); break;
             }
         });
@@ -8802,6 +8825,8 @@
             else if (e.key === '[') nrSet({ size: Math.max(13, nr.s.size - 1) });
             else if (e.key === ']') nrSet({ size: Math.min(36, nr.s.size + 1) });
             else if (e.key === 't' || e.key === 'T') nrCycleTheme();
+            else if (e.key === 'c' || e.key === 'C') toggleChapterModal();
+            else if (e.key === 'f' || e.key === 'F') toggleFullscreen();
             else if (e.key === 'Escape') nr.panel.classList.remove('open');
         }, true);
         nrToggleAuto(false);
@@ -8957,7 +8982,7 @@
         if (!CONFIG.readerHeaderAutoHide) return;
         let last = scrollY;
         addEventListener('scroll', () => {
-            if (PAGE() === 'chapter' && !isNovelChapter()) return;
+            if (PAGE() === 'chapter') return;
             const y = scrollY, dy = y - last;
             if (Math.abs(dy) < 6) return;
             last = y;
