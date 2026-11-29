@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         DemonicScans Neobrutalism + De-bloat
 // @namespace    https://github.com/17Arigato-jwd/neobrutal-scans
-// @version      2026-11-29.5
+// @version      2026-11-29.6
 // @description  Neobrutalist skin for DemonicScans (comic + novel sides): removes ads/popups/account UI/community links, comic<->novel switch, novel reader formatting, adds reader tools (zoom, background, .cbz download) and multi-chapter select + zip download.
 // @author       17Arigato-jwd
 // @homepageURL  https://github.com/17Arigato-jwd/neobrutal-scans
@@ -4751,19 +4751,21 @@
         #cw-comments .author-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
         #cw-comments .cw-name { font-weight: 800; overflow-wrap: anywhere; color: #ffffff !important; }
         #cw-comments .badge {
-            color: #000000 !important; padding: 0 9px; background: var(--yellow) !important; border: var(--bw) solid var(--bd) !important; border-radius: 999px;
-            font: 800 10.5px/1.8 'JetBrains Mono', monospace; text-transform: uppercase; white-space: nowrap;
+            padding: 2px 8px !important; border-radius: 6px !important;
+            background: rgba(160, 152, 200, 0.16) !important; color: #d8d4eb !important; -webkit-text-fill-color: #d8d4eb !important;
+            border: 1px solid rgba(160, 152, 200, 0.30) !important;
+            font: 700 10.5px/1.35 'JetBrains Mono', monospace !important; text-transform: uppercase; letter-spacing: .04em; white-space: nowrap;
         }
-        /* rank gradients: one per demon tier (text stays --ink, borders stay black) */
-        #cw-comments .badge.rank-0 { background: linear-gradient(135deg, #fff, #d9d9d9) !important; color: #000000 !important; }
-        #cw-comments .badge.rank-1 { background: linear-gradient(135deg, #f4f1e8, #c9c2a8) !important; color: #000000 !important; }
-        #cw-comments .badge.rank-2 { background: linear-gradient(135deg, #b8ffe0, #3ddc97) !important; color: #000000 !important; }
-        #cw-comments .badge.rank-3 { background: linear-gradient(135deg, #bfe3ff, #3a8dff) !important; color: #000000 !important; }
-        #cw-comments .badge.rank-4 { background: linear-gradient(135deg, #e3c9ff, #8a4dff) !important; color: #000000 !important; }
-        #cw-comments .badge.rank-5 { background: linear-gradient(135deg, #ffe08a, #ff9f1c) !important; color: #000000 !important; }
-        #cw-comments .badge.rank-6 { background: linear-gradient(135deg, #ffb199, #ff4d4d) !important; color: #000000 !important; }
-        #cw-comments .badge.rank-7 { background: linear-gradient(135deg, #ff8ad8, #c2185b) !important; color: #000000 !important; }
-        #cw-comments .badge.rank-8 { background: linear-gradient(135deg, #ff4d4d 0%, #7a0019 55%, #111 100%) !important; color: #ffffff !important; }
+        /* AsuraScans-style understated rank pills (the aura gradient lives on the comment card itself) */
+        #cw-comments .badge.rank-0 { background: rgba(210, 214, 224, 0.14) !important; color: #dde1eb !important; -webkit-text-fill-color: #dde1eb !important; border-color: rgba(210, 214, 224, 0.28) !important; }
+        #cw-comments .badge.rank-1 { background: rgba(216, 198, 156, 0.15) !important; color: #e6d6b3 !important; -webkit-text-fill-color: #e6d6b3 !important; border-color: rgba(216, 198, 156, 0.30) !important; }
+        #cw-comments .badge.rank-2 { background: rgba(61, 220, 151, 0.15) !important; color: #6ef0b4 !important; -webkit-text-fill-color: #6ef0b4 !important; border-color: rgba(61, 220, 151, 0.32) !important; }
+        #cw-comments .badge.rank-3 { background: rgba(58, 141, 255, 0.17) !important; color: #80bcff !important; -webkit-text-fill-color: #80bcff !important; border-color: rgba(58, 141, 255, 0.34) !important; }
+        #cw-comments .badge.rank-4 { background: rgba(148, 92, 255, 0.18) !important; color: #c4a6ff !important; -webkit-text-fill-color: #c4a6ff !important; border-color: rgba(148, 92, 255, 0.36) !important; }
+        #cw-comments .badge.rank-5 { background: rgba(255, 174, 48, 0.17) !important; color: #ffc86e !important; -webkit-text-fill-color: #ffc86e !important; border-color: rgba(255, 174, 48, 0.34) !important; }
+        #cw-comments .badge.rank-6 { background: rgba(255, 86, 86, 0.17) !important; color: #ff8f8f !important; -webkit-text-fill-color: #ff8f8f !important; border-color: rgba(255, 86, 86, 0.34) !important; }
+        #cw-comments .badge.rank-7 { background: rgba(232, 72, 165, 0.18) !important; color: #ff99d6 !important; -webkit-text-fill-color: #ff99d6 !important; border-color: rgba(232, 72, 165, 0.35) !important; }
+        #cw-comments .badge.rank-8 { background: rgba(220, 38, 62, 0.22) !important; color: #ff7084 !important; -webkit-text-fill-color: #ff7084 !important; border-color: rgba(220, 38, 62, 0.42) !important; }
         #cw-comments .comment-meta { display: flex; align-items: center; gap: 8px; }
         #cw-comments .cw-time { color: #888888 !important; font: 600 11px 'JetBrains Mono', monospace; white-space: nowrap; }
         #cw-comments .comment-collapse { width: 26px; height: 26px; padding: 0 !important; border-radius: 6px !important; box-shadow: none !important; }
@@ -4849,6 +4851,16 @@
         }
         #cw-comments .cw-replies .cw-comment { border: 1.5px solid #2a2542 !important; }
         #cw-comments .cw-replies .comment-main { background: #141221 !important; padding: 11px 13px !important; }
+        /* Per-rank top-left comment card aura gradients (AsuraScans style) */
+        #cw-comments .comment-main:has(.rank-0) { background: radial-gradient(ellipse 65% 88% at 0% 0%, rgba(210, 214, 224, 0.14) 0%, rgba(210, 214, 224, 0.04) 46%, transparent 78%), #11101b !important; }
+        #cw-comments .comment-main:has(.rank-1) { background: radial-gradient(ellipse 65% 88% at 0% 0%, rgba(216, 198, 156, 0.16) 0%, rgba(216, 198, 156, 0.05) 46%, transparent 78%), #11101b !important; }
+        #cw-comments .comment-main:has(.rank-2) { background: radial-gradient(ellipse 65% 88% at 0% 0%, rgba(61, 220, 151, 0.18) 0%, rgba(61, 220, 151, 0.05) 46%, transparent 78%), #11101b !important; }
+        #cw-comments .comment-main:has(.rank-3) { background: radial-gradient(ellipse 65% 88% at 0% 0%, rgba(58, 141, 255, 0.21) 0%, rgba(58, 141, 255, 0.06) 46%, transparent 78%), #11101b !important; }
+        #cw-comments .comment-main:has(.rank-4) { background: radial-gradient(ellipse 65% 88% at 0% 0%, rgba(148, 92, 255, 0.23) 0%, rgba(148, 92, 255, 0.07) 46%, transparent 78%), #11101b !important; }
+        #cw-comments .comment-main:has(.rank-5) { background: radial-gradient(ellipse 65% 88% at 0% 0%, rgba(255, 174, 48, 0.21) 0%, rgba(255, 174, 48, 0.06) 46%, transparent 78%), #11101b !important; }
+        #cw-comments .comment-main:has(.rank-6) { background: radial-gradient(ellipse 65% 88% at 0% 0%, rgba(255, 86, 86, 0.21) 0%, rgba(255, 86, 86, 0.06) 46%, transparent 78%), #11101b !important; }
+        #cw-comments .comment-main:has(.rank-7) { background: radial-gradient(ellipse 65% 88% at 0% 0%, rgba(232, 72, 165, 0.22) 0%, rgba(232, 72, 165, 0.06) 46%, transparent 78%), #11101b !important; }
+        #cw-comments .comment-main:has(.rank-8) { background: radial-gradient(ellipse 70% 92% at 0% 0%, rgba(220, 38, 62, 0.28) 0%, rgba(120, 16, 40, 0.11) 48%, transparent 80%), #11101b !important; }
         #cw-comments .cw-spoiler {
             display: inline-flex !important; align-items: center !important; gap: 6px !important;
             min-height: 28px !important; padding: 4px 11px !important; margin: 2px 0 !important;
