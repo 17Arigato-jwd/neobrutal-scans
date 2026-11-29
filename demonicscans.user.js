@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         DemonicScans Neobrutalism + De-bloat
 // @namespace    https://github.com/17Arigato-jwd/neobrutal-scans
-// @version      2026-11-29.6
+// @version      2026-11-29.7
 // @description  Neobrutalist skin for DemonicScans (comic + novel sides): removes ads/popups/account UI/community links, comic<->novel switch, novel reader formatting, adds reader tools (zoom, background, .cbz download) and multi-chapter select + zip download.
 // @author       17Arigato-jwd
 // @homepageURL  https://github.com/17Arigato-jwd/neobrutal-scans
@@ -1590,26 +1590,21 @@
        NOVEL MODE + MODE TOGGLE + NOVEL READER   (shared by both sites)
        ===================================================================== */
     const sharedCss = `
-        /* ----- novel palette & layout: violet / teal, ruled paper, square cards, shadows fall down-LEFT ----- */
-        html[data-md-mode="novels"] {
-            --bg: #e8e2fa; --grid: rgba(76,29,149,.075); --yellow: #c4b5fd; --pink: #fda4af; --blue: #7dd3fc; --lime: #5eead4;
-            --mint: #e0f2fe; --cream: #f5f0ff; --soft: #ddd6f3; --violet: #4c1d95;
-            --r: 3px; --bw: 3px; --sh: -6px 6px 0 var(--bd); --sh-sm: -3px 3px 0 var(--bd); --sh-hover: -8px 8px 0 var(--bd);
+        /* ----- novel mode: unified Neobrutalist palette & geometry matching Comics ----- */
+        html[data-md-mode="novels"] .md-novel-404 {
+            max-width: 520px; margin: 72px auto; padding: 28px 26px; text-align: center;
+            background: var(--card); color: var(--ink); border: var(--bw) solid var(--bd);
+            border-radius: 14px; box-shadow: var(--sh); font: 600 15px/1.55 'DM Sans', sans-serif;
         }
-        html[data-md-mode="novels"]:not([data-md-nr]) body {
-            background:
-                repeating-linear-gradient(to bottom, transparent 0 31px, var(--grid) 31px 32px),
-                linear-gradient(to right, transparent 0 63px, rgba(244,63,94,.28) 63px 65px, transparent 65px),
-                var(--page-bg) !important;
+        html[data-md-mode="novels"] .md-novel-404 h2 { margin: 0 0 10px; font: 900 22px/1.2 'DM Sans', sans-serif; color: var(--ink); }
+        html[data-md-mode="novels"] .md-novel-404 p { margin: 0 0 18px; color: var(--muted); }
+        html[data-md-mode="novels"] .md-novel-404 .md-n404-acts { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; }
+        html[data-md-mode="novels"] .md-novel-404 a {
+            display: inline-flex; align-items: center; padding: 9px 16px; border-radius: 8px;
+            border: var(--bw) solid var(--bd); box-shadow: var(--sh-sm); text-decoration: none !important;
+            background: var(--yellow); color: var(--ink) !important; font: 800 13px/1 'DM Sans', sans-serif; text-transform: uppercase;
         }
-        html[data-md-mode="novels"] :is(h1, h2, h3, h4, .big-fat-titles, .section-title):not(#md-np *) { font-family: 'Lora', Georgia, 'Times New Roman', serif !important; }
-        html[data-md-mode="novels"] body > nav {
-            background: var(--yellow) !important; border-bottom: 4px double var(--bd) !important; box-shadow: 0 6px 0 var(--lime) !important;
-        }
-        html[data-md-mode="novels"] :is(main, body) h2:not(#md-np *):not(#cw-comments *):not(#nx) {
-            background: none !important; display: block; text-transform: none !important; letter-spacing: 0;
-            border-left: 12px solid var(--bd); padding: 2px 0 2px 12px !important; font-style: italic; font-weight: 800 !important;
-        }
+        html[data-md-mode="novels"] .md-novel-404 a.sec { background: var(--soft); }
 
         /* ----- locked-chapter countdown + prompt ----- */
         a[data-md-locked] { background: repeating-linear-gradient(135deg, var(--card) 0 10px, var(--soft) 10px 20px) !important; cursor: not-allowed !important; }
@@ -4518,8 +4513,8 @@
         }
 
         /* Synced Reader Top Bar (#md-rbar), Clamped Progress Rail (#md-progress), Icon Swaps & Modals */
-        html[data-md-page="chapter"]:not([data-md-mode="novel"]) body > nav { display: none !important; }
-        html[data-md-page="chapter"]:not([data-md-mode="novel"]) .chapter-info:has(h1) { display: none !important; }
+        html[data-md-page="chapter"]:not([data-md-mode="novels"]) body > nav { display: none !important; }
+        html[data-md-page="chapter"]:not([data-md-mode="novels"]) .chapter-info:has(h1) { display: none !important; }
         html[data-md-page="chapter"][data-md-stretch="1"] img.imgholder {
             width: 100% !important; max-width: 100% !important; border-inline: 0 !important;
         }
@@ -4772,6 +4767,12 @@
         #cw-comments .cw-comment-body { margin-top: 6px; }
         #cw-comments .cw-text { white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word; color: #ffffff !important; }
         #cw-comments .cw-text img { max-width: min(100%, 360px); height: auto; margin-top: 8px; border: var(--bw) solid var(--bd); border-radius: 8px; display: block; box-shadow: var(--sh-sm); }
+        #cw-comments .md-cw-img-err {
+            display: inline-flex !important; align-items: center; gap: 6px; margin-top: 6px; padding: 4px 10px;
+            border-radius: 6px; background: #1a1829 !important; border: 1px dashed #3b3559 !important;
+            color: #9e98ba !important; -webkit-text-fill-color: #9e98ba !important;
+            font: 600 11.5px/1.3 'JetBrains Mono', monospace !important;
+        }
         #cw-comments .cw-actions { display: flex; gap: 8px; margin-top: 8px; }
         #cw-comments .like-btn { height: 28px; padding: 0 10px !important; border-radius: 999px !important; font: 800 12px 'JetBrains Mono', monospace !important; }
         #cw-comments .cw-replies {
@@ -5177,10 +5178,7 @@
             --hair: rgba(255,255,255,.14);
             color-scheme: dark;
         }
-        html[data-md-theme="dark"][data-md-mode="novels"] {
-            --bg: #0f1722; --page-bg: #0f1722; --card: #162338; --cream: #1b2b44; --soft: #233450; --grid: rgba(255,255,255,.03);
-            --yellow: #3a2f8c; --lime: #17766a; --blue: #1f5c86; --pink: #8f3050; --novel-ac: #3a2f8c;
-        }
+        /* novels inherit unified dark theme tokens from Comics */
         html[data-md-theme="dark"][data-md-page="chapter"][data-md-bg="dark"] { --page-bg: #1b1430; --rail: #000; }
         html[data-md-theme="dark"] ::selection { background: #7c5cff; color: #fff; }
         html[data-md-theme="dark"] #cw-comments .cw-comment:is([data-viewer], [data-mine], [data-own], .mine, .own, .is-mine, .is-own, .is-me, .viewer, .md-mine) {
@@ -5922,9 +5920,42 @@
      * ==================================================================== */
     // "Latest Novel Updates": heading, "see more" and grid all live in one .main-width block
     function removeNovels() {
+        if (root.dataset.mdMode === 'novels') return;
         $$('.main-width').forEach(sec => {
             const h = sec.querySelector(':scope > h1.section-title, :scope > .section-title');
             if ((h && /novel/i.test(h.textContent)) || sec.querySelector(':scope > h3.see-more a[href*="nvupdates" i]')) sec.remove();
+        });
+    }
+
+    function fixNovelLinks() {
+        if (root.dataset.mdMode !== 'novels') return;
+        // Handle broken server-side /novel/<slug> ("File not found.") fallback page cleanly
+        if (/^\/novel\//i.test(location.pathname) && !document.querySelector('#manga-info-container, #nov-chap-container, .md-novel-404')) {
+            const bodyTxt = (document.body.textContent || '').trim();
+            if (/^file not found\.?$/i.test(bodyTxt) || (bodyTxt.length < 80 && /not found/i.test(bodyTxt))) {
+                document.body.innerHTML = `<div class="md-novel-404">
+                    <h2>Novel Overview Unavailable</h2>
+                    <p>DemonicScans returned "File not found." for this novel overview URL. Open a chapter directly from the Novels list instead.</p>
+                    <div class="md-n404-acts">
+                        <a href="/lastnvupdates.php">Back to Novels</a>
+                        <a class="sec" href="/">Back to Comics</a>
+                    </div>
+                </div>`;
+                return;
+            }
+        }
+        // Rewrite broken /novel/<slug> links on /lastnvupdates.php cards to their latest working chapter link
+        $$('.updates-element').forEach(card => {
+            const chapA = card.querySelector('a[href*="chaptered.php"], a[href*="chapter"]');
+            if (!chapA || !chapA.getAttribute('href')) return;
+            const targetHref = chapA.getAttribute('href');
+            card.querySelectorAll('a[href*="/novel/"]').forEach(a => {
+                if (a.dataset.mdNovelFixed) return;
+                a.dataset.mdNovelFixed = '1';
+                a.dataset.mdNovelOrig = a.getAttribute('href') || '';
+                a.setAttribute('href', targetHref);
+                a.title = (a.title ? a.title + ' — ' : '') + 'Opens latest chapter (novel overview route is unavailable on DemonicScans)';
+            });
         });
     }
 
@@ -8420,7 +8451,28 @@
             const urlMatch = raw.match(/^https?:\/\/[^\s]+$/i);
             const isSingleLink = !!urlMatch || (!!linkEl && (raw === (linkEl.textContent || '').trim() || !t.textContent.replace(linkEl.textContent || '', '').trim()));
             const url = urlMatch ? urlMatch[0] : (linkEl ? (linkEl.getAttribute('href') || linkEl.href) : '');
-            let image = !!t.querySelector('img');
+            t.querySelectorAll('img').forEach(im => {
+                if (im.dataset.mdImgGuard) return;
+                im.dataset.mdImgGuard = '1';
+                const markBroken = () => {
+                    if (im.dataset.mdImgRetried !== '1' && im.getAttribute('referrerpolicy') === 'no-referrer') {
+                        im.dataset.mdImgRetried = '1';
+                        const orig = im.getAttribute('src') || '';
+                        im.removeAttribute('referrerpolicy');
+                        im.referrerPolicy = 'strict-origin-when-cross-origin';
+                        if (orig) im.src = orig + (orig.includes('?') ? '&' : '?') + '_r=1';
+                        return;
+                    }
+                    if (!im.parentNode) return;
+                    const chip = document.createElement('span');
+                    chip.className = 'md-cw-img-err';
+                    chip.textContent = 'Image unavailable';
+                    im.replaceWith(chip);
+                };
+                im.addEventListener('error', markBroken);
+                if (im.complete && im.naturalWidth === 0) markBroken();
+            });
+            let image = !!t.querySelector('img, .md-cw-img-err');
 
             // If it's a single link, render the GIF/image directly if not already rendered
             if (isSingleLink && !image && url) {
@@ -8642,8 +8694,8 @@
         try { commentsTweaks(); faviconOnce(); } catch (e) { console.warn('[MD] extras', e); }
         try {
             const page = PAGE();
-            if (page === 'list' || page === 'translations') { removeNovels(); buildHero(); organize(); repositionSeeMore(); setupBookmarks(); try { renderContinueReading($('#md-hero')); } catch (_) {} }
-            else if (page === 'overview') setupOverview();
+            if (page === 'list' || page === 'translations') { removeNovels(); fixNovelLinks(); buildHero(); organize(); repositionSeeMore(); setupBookmarks(); try { renderContinueReading($('#md-hero')); } catch (_) {} }
+            else if (page === 'overview') { fixNovelLinks(); setupOverview(); }
             else if (page === 'chapter') { purgeDiscord(); purgeMembershipPopup(); (isNovelChapter() ? setupNovelReader : setupReader)(); }
             addExtras(); setupModeToggle();
         } catch (e) { console.warn('[MD] page', e); }
