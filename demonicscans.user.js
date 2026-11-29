@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         DemonicScans Neobrutalism + De-bloat
 // @namespace    https://github.com/17Arigato-jwd/neobrutal-scans
-// @version      2026-11-29.8
+// @version      2026-11-29.9
 // @description  Neobrutalist skin for DemonicScans (comic + novel sides): removes ads/popups/account UI/community links, comic<->novel switch, novel reader formatting, adds reader tools (zoom, background, .cbz download) and multi-chapter select + zip download.
 // @author       17Arigato-jwd
 // @homepageURL  https://github.com/17Arigato-jwd/neobrutal-scans
@@ -1557,10 +1557,12 @@
 
     function detectMode() {
         const p = location.pathname.toLowerCase();
-        if (/^\/novel\//.test(p) || /nvupdates/.test(p) || (/chaptered\.php$/.test(p) && /[?&]novel=/.test(location.search))) return 'novels';
+        if (/^\/novel\//.test(p) || /^\/reader\/novel\//.test(p) || /nvupdates/.test(p) || (/chaptered\.php$/.test(p) && /[?&]novel=/.test(location.search))) return 'novels';
         return 'comics';
     }
-    const isNovelChapter = () => /chaptered\.php$/i.test(location.pathname) && /[?&]novel=/.test(location.search);
+    const isNovelChapter = () =>
+        (/^\/reader\/novel\//i.test(location.pathname) && /\/chapter\//i.test(location.pathname)) ||
+        (/chaptered\.php$/i.test(location.pathname) && /[?&]novel=/.test(location.search));
 
     function detectPage() {
         const p = location.pathname.toLowerCase();
@@ -6098,33 +6100,68 @@
         db[slug] = Object.assign({}, db[slug] || { slug }, patch, { updatedAt: Date.now() });
         writeRawJson('md-novels-meta', db);
     }
+    function absPath(raw, base = location.origin + '/') {
+        if (!raw) return '';
+        try {
+            const u = new URL(raw, base);
+            return u.pathname + u.search;
+        } catch (_) {
+            return raw.startsWith('/') ? raw : '/' + raw;
+        }
+    }
+    function parseChapNum(label, href) {
+        const m = String(label || '').match(/(\d+(?:\.\d+)?)/) || String(href || '').match(/chapter[\/=](\d+(?:\.\d+)?)/i);
+        return m ? parseFloat(m[1]) : NaN;
+    }
+    function cleanChapLabel(raw) {
+        return String(raw || '').replace(/\s+/g, ' ').trim().replace(/^chapter\s*:\s*/i, 'Chapter ');
+    }
     function extractNovelCardsFromDoc(doc) {
         const found = [];
         doc.querySelectorAll('.updates-element').forEach(card => {
             const novA = card.querySelector('a[href*="/novel/"]');
             if (!novA) return;
-            const href = novA.getAttribute('href') || '';
+            const href = absPath(novA.getAttribute('href') || '');
             const slug = seriesSlugFromUrl(href);
             if (!slug) return;
             const img = card.querySelector('img');
-            const cover = img ? (img.getAttribute('data-src') || img.getAttribute('src') || '') : '';
+            const rawCov = img ? (img.getAttribute('data-src') || img.getAttribute('src') || '') : '';
+            const cover = rawCov && !rawCov.startsWith('data:') ? rawCov : '';
             const h2 = card.querySelector('h2');
             const title = ((h2 && h2.textContent) || novA.getAttribute('title') || novA.textContent || slug.replace(/-/g, ' ')).replace(/\s+/g, ' ').trim();
-            const chapLinks = [...card.querySelectorAll('a[href*="chaptered.php"], a[href*="chapter"]')].map(a => {
-                const row = a.closest('.chap-date, div, li') || a.parentElement;
-                const dateEl = row && row.querySelector('[data-mdd], span:last-child');
-                const dateTxt = (dateEl && dateEl !== a) ? dateEl.textContent.trim() : '';
-                return {
-                    href: a.getAttribute('href') || '',
-                    label: a.textContent.replace(/\s+/g, ' ').trim(),
-                    date: /\d{4}-\d{2}-\d{2}|ago/i.test(dateTxt) ? dateTxt : '',
-                };
-            }).filter(c => c.href);
+            // Deduplicate chapter links by normalized URL so date links merge into their chapter row
+            const byHref = new Map();
+            card.querySelectorAll('a[href*="chaptered.php"], a[href*="/chapter/"], a[href*="chapter="]').forEach(a => {
+                const rawH = a.getAttribute('href') || '';
+                if (!rawH) return;
+                const normH = absPath(rawH);
+                const txt = a.textContent.replace(/\s+/g, ' ').trim();
+                const isDate = /^\d{4}-\d{2}-\d{2}$/.test(txt) || /\bago$/i.test(txt);
+                const prev = byHref.get(normH) || { href: normH, label: '', date: '' };
+                if (isDate) {
+                    if (!prev.date) prev.date = txt;
+                } else if (txt) {
+                    prev.label = cleanChapLabel(txt);
+                }
+                const row = a.closest('.chap-date, div, li');
+                if (!prev.date && row) {
+                    const m = (row.textContent || '').match(/\d{4}-\d{2}-\d{2}|\d+\s+\w+\s+ago/i);
+                    if (m) prev.date = m[0];
+                }
+                byHref.set(normH, prev);
+            });
+            const chapLinks = [...byHref.values()].filter(c => c.label || c.href);
+            chapLinks.forEach(c => {
+                if (!c.label) {
+                    const n = parseChapNum('', c.href);
+                    c.label = Number.isFinite(n) ? 'Chapter ' + n : 'Chapter';
+                }
+            });
             const rec = {
                 slug,
                 title,
                 url: '/novel/' + slug,
-                cover: cover && !cover.startsWith('data:') ? cover : '',
+                cover,
                 latestChapterUrl: chapLinks[0] ? chapLinks[0].href : '',
                 latestChapterLabel: chapLinks[0] ? chapLinks[0].label : '',
                 lastUpdated: chapLinks[0] ? chapLinks[0].date : '',
@@ -6137,7 +6174,6 @@
 
     async function buildNovelOverview(slug) {
         if (document.getElementById('md-novel-ov')) return;
-        // Load Lora font for literary overview
         if (!document.getElementById('md-fonts-nr')) {
             const l = document.createElement('link');
             l.id = 'md-fonts-nr'; l.rel = 'stylesheet';
@@ -6148,6 +6184,15 @@
         const escA = s => esc(s).replace(/"/g, '&quot;');
         const fallbackTitle = toTitleCase(slug.replace(/[-_]+/g, ' '));
         let meta = readNovelsMeta()[slug] || { slug, title: fallbackTitle, url: '/novel/' + slug, cover: '', recentChapters: [] };
+        // Normalize any stale cached relative URLs from earlier builds
+        if (meta.latestChapterUrl) meta.latestChapterUrl = absPath(meta.latestChapterUrl);
+        if (Array.isArray(meta.recentChapters)) {
+            const seen = new Set();
+            meta.recentChapters = meta.recentChapters
+                .filter(c => c && c.href && !/^\d{4}-\d{2}-\d{2}$/.test((c.label || '').trim()))
+                .map(c => ({ href: absPath(c.href), label: cleanChapLabel(c.label), date: c.date || '' }))
+                .filter(c => { if (seen.has(c.href)) return false; seen.add(c.href); return true; });
+        }
         const covers = getCoverCache();
         if (!meta.cover && covers[slug]) meta.cover = covers[slug];
         const hist = getHistory().find(h => h.slug === slug);
@@ -6161,8 +6206,6 @@
                 </div>
                 <div class="md-nn-right">
                     <button type="button" class="md-nn-btn" id="md-nn-lib">${ICON.bookmark}<span>Library</span></button>
-                    <a class="md-nn-btn" href="/">${ICON.comic}<span>Comics</span></a>
-                    <button type="button" class="md-nn-btn" id="md-nn-theme">${root.dataset.mdTheme === 'dark' ? ICON.sun : ICON.moon}</button>
                 </div>
             </div>
             <main id="md-novel-ov">
@@ -6196,11 +6239,8 @@
             </main>`;
 
         $('#md-nn-lib').addEventListener('click', () => openLibraryModal());
-        $('#md-nn-theme').addEventListener('click', () => {
-            const next = root.dataset.mdTheme === 'dark' ? 'light' : 'dark';
-            setTheme(next);
-            $('#md-nn-theme').innerHTML = next === 'dark' ? ICON.sun : ICON.moon;
-        });
+        setupThemeToggle();
+        setupModeToggle();
         const libBtn = $('#md-nov-lib-btn');
         const syncLib = () => {
             const saved = isInAnyList(slug);
@@ -6210,8 +6250,8 @@
         syncLib();
         libBtn.addEventListener('click', () => openListPicker({ slug, title: meta.title || fallbackTitle, url: '/novel/' + slug, cover: meta.cover || '' }, syncLib));
 
-        // If we don't have a chapter URL or cover yet, scan /lastnvupdates.php pages 1..5 in browser
-        if (!meta.latestChapterUrl || !meta.cover) {
+        // Always refresh metadata from /lastnvupdates.php if chapter URL, cover, or date is missing
+        if (!meta.latestChapterUrl || !meta.cover || !meta.lastUpdated) {
             for (let page = 1; page <= 5; page++) {
                 try {
                     const res = await fetch(page === 1 ? '/lastnvupdates.php' : `/lastnvupdates.php?list=${page}`, { credentials: 'same-origin' });
@@ -6233,42 +6273,62 @@
         // Fetch full chapter directory + opening excerpt from the novel's working chapter page
         let chapters = (meta.recentChapters || []).slice();
         let excerptHtml = '';
-        if (meta.latestChapterUrl) {
-            try {
-                const res = await fetch(meta.latestChapterUrl, { credentials: 'same-origin' });
-                if (res.ok) {
-                    const html = await res.text();
-                    const doc = new DOMParser().parseFromString(html, 'text/html');
-                    const h1 = doc.querySelector('.chapter-info h1');
-                    if (h1 && h1.textContent.trim()) {
-                        meta.title = h1.textContent.trim();
-                        $('#md-nov-title').textContent = meta.title;
-                        document.title = meta.title + ' — MangaDemon Novels';
-                    }
-                    const sel = doc.querySelector('.chapters-nav select');
-                    if (sel && sel.options.length) {
-                        chapters = [...sel.options].map(opt => ({
-                            href: opt.value || '',
-                            label: opt.textContent.replace(/\s+/g, ' ').trim(),
-                        })).filter(c => c.href);
-                    }
-                    const textBox = doc.querySelector('#nov-chap-container');
-                    if (textBox) {
-                        const paras = [...textBox.querySelectorAll('p')].map(p => p.textContent.trim()).filter(t => t.length > 25 && !/^=+$/.test(t));
-                        const sample = paras.slice(0, 3);
-                        if (sample.length) {
-                            excerptHtml = sample.map(p => `<p>${esc(p)}</p>`).join('');
-                        }
-                    }
+        const fetchTarget = meta.latestChapterUrl || `/reader/novel/${slug}/chapter/1`;
+        try {
+            const res = await fetch(fetchTarget, { credentials: 'same-origin' });
+            if (res.ok) {
+                const html = await res.text();
+                const doc = new DOMParser().parseFromString(html, 'text/html');
+                const h1 = doc.querySelector('.chapter-info h1');
+                if (h1 && h1.textContent.trim()) {
+                    meta.title = h1.textContent.trim();
+                    $('#md-nov-title').textContent = meta.title;
+                    document.title = meta.title + ' — MangaDemon Novels';
                 }
-            } catch (_) {}
-        }
+                const sel = doc.querySelector('.chapters-nav select') || [...doc.querySelectorAll('select')].find(s => s.options.length > 5);
+                if (sel && sel.options.length) {
+                    const base = new URL(fetchTarget, location.origin).href;
+                    chapters = [...sel.options].map(opt => {
+                        const rawV = opt.getAttribute('value') || opt.value || '';
+                        return {
+                            href: rawV ? absPath(rawV, base) : '',
+                            label: cleanChapLabel(opt.textContent),
+                        };
+                    }).filter(c => c.href);
+                }
+                // Extract opening paragraphs from #nov-chap-container or largest <p> block
+                let textBox = doc.querySelector('#nov-chap-container');
+                if (!textBox) {
+                    const sums = new Map();
+                    doc.querySelectorAll('p').forEach(p => {
+                        if (p.closest('#comments-section, #cw-comments, header, footer, nav')) return;
+                        const par = p.parentElement;
+                        if (par) sums.set(par, (sums.get(par) || 0) + p.textContent.length);
+                    });
+                    let best = null, len = 0;
+                    sums.forEach((l, el) => { if (l > len) { best = el; len = l; } });
+                    if (best && len > 200) textBox = best;
+                }
+                if (textBox) {
+                    const paras = [...textBox.querySelectorAll('p')].map(p => p.textContent.trim()).filter(t => t.length > 20 && !/^=+$/.test(t));
+                    const sample = paras.slice(0, 3);
+                    if (sample.length) excerptHtml = sample.map(p => `<p>${esc(p)}</p>`).join('');
+                }
+            }
+        } catch (_) {}
+
+        // Sort chapters deterministically by numeric chapter order (ascending: Ch. 1 .. Ch. N)
+        chapters.sort((a, b) => {
+            const na = parseChapNum(a.label, a.href), nb = parseChapNum(b.label, b.href);
+            if (Number.isFinite(na) && Number.isFinite(nb)) return na - nb;
+            return 0;
+        });
 
         $('#md-nov-excerpt').innerHTML = excerptHtml || `<p>Browse all available chapters below or jump right into reading <strong>${esc(meta.title || fallbackTitle)}</strong>.</p>`;
 
-        // Wire First & Latest/Continue buttons
-        const firstCh = chapters.length ? chapters[chapters.length - 1] : null;
-        const latestCh = chapters.length ? chapters[0] : null;
+        // Wire First (lowest chapter) & Latest/Continue (highest chapter) buttons
+        const firstCh = chapters.length ? chapters[0] : null;
+        const latestCh = chapters.length ? chapters[chapters.length - 1] : null;
         const firstBtn = $('#md-nov-first');
         const latestBtn = $('#md-nov-latest');
         if (firstCh) { firstBtn.href = firstCh.href; firstBtn.removeAttribute('aria-disabled'); }
@@ -6277,14 +6337,14 @@
         $('#md-nov-count').textContent = chapters.length ? String(chapters.length) : '0';
         $('#md-nov-ch-heading').textContent = chapters.length ? `${chapters.length} Chapters Available` : 'Chapters';
 
-        // Searchable + sortable chapter directory
+        // Searchable + sortable chapter directory (default: Newest first)
         let newestFirst = true;
         const grid = $('#md-nov-ch-grid');
         const searchInp = $('#md-nov-search');
         const sortBtn = $('#md-nov-sort');
         const renderChaps = () => {
             const q = (searchInp.value || '').trim().toLowerCase();
-            let list = newestFirst ? chapters.slice() : chapters.slice().reverse();
+            let list = newestFirst ? chapters.slice().reverse() : chapters.slice();
             if (q) list = list.filter(c => c.label.toLowerCase().includes(q));
             grid.innerHTML = list.length
                 ? list.map(c => `<a class="md-nov-ch-item" href="${escA(c.href)}"><span>${esc(c.label)}</span></a>`).join('')
@@ -8969,6 +9029,8 @@
 
     // where the switch lives: far right of the header (DemonicScans: next to the search box)
     function themeSlot() {
+        const novRight = $('#md-nov-nav .md-nn-right');
+        if (novRight) return { parent: novRight, before: null };
         const right = $('body > nav .innav > .flex:last-child');
         return right ? { parent: right, before: null } : null;
     }
