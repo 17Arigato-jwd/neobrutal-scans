@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         DemonicScans Neobrutalism + De-bloat
 // @namespace    https://github.com/17Arigato-jwd/neobrutal-scans
-// @version      2026-11-29.14
+// @version      2026-11-29.15
 // @description  Neobrutalist skin for DemonicScans (comic + novel sides): removes ads/popups/account UI/community links, comic<->novel switch, novel reader formatting, adds reader tools (zoom, background, .cbz download) and multi-chapter select + zip download.
 // @author       17Arigato-jwd
 // @homepageURL  https://github.com/17Arigato-jwd/neobrutal-scans
@@ -1760,10 +1760,27 @@
         }
         @keyframes mdSpin { to { transform: rotate(360deg); } }
         @media (max-width: 760px) {
-            #md-novel-ov { grid-template-columns: 1fr; }
-            #md-novel-ov .md-nov-left { position: static; }
-            #md-novel-ov .md-nov-cover { max-width: 220px; margin: 0 auto; }
-            #md-novel-ov .md-nov-card { padding: 18px 16px; }
+            #md-nov-nav { padding: 8px 12px; gap: 8px; }
+            #md-nov-nav .md-nn-brand { font-size: 13.5px; }
+            #md-nov-nav a.md-nn-btn span { display: none; }
+            #md-nov-nav a.md-nn-btn { width: 38px; height: 38px; padding: 0; justify-content: center; }
+            #md-novel-ov { grid-template-columns: 1fr; width: calc(100% - 24px); margin: 16px auto 40px; gap: 16px; }
+            #md-novel-ov .md-nov-left {
+                position: static; display: grid;
+                grid-template-columns: 136px minmax(0, 1fr);
+                grid-template-rows: auto auto auto;
+                gap: 8px 12px; align-items: start;
+            }
+            #md-novel-ov .md-nov-cover { grid-column: 1; grid-row: 1 / span 3; width: 100%; max-width: none; margin: 0; }
+            #md-novel-ov #md-nov-first { grid-column: 2; grid-row: 1; min-height: 40px; font-size: 12px; padding: 8px 10px; }
+            #md-novel-ov #md-nov-latest { grid-column: 2; grid-row: 2; min-height: 40px; font-size: 12px; padding: 8px 10px; }
+            #md-novel-ov #md-nov-lib-btn { grid-column: 2; grid-row: 3; min-height: 40px; font-size: 12px; padding: 8px 10px; }
+            #md-novel-ov .md-nov-stats { grid-column: 1 / -1; margin-top: 2px; }
+            #md-novel-ov .md-nov-card { padding: 16px 15px; border-radius: 12px; }
+            #md-novel-ov .md-nov-ch-tools { width: 100%; }
+            #md-novel-ov .md-nov-ch-tools input { max-width: none; }
+            #md-novel-ov .md-nov-ch-grid { grid-template-columns: 1fr; max-height: 480px; }
+            #md-novel-ov .md-nov-ch-item { min-height: 42px; }
         }
 
         /* ----- locked-chapter countdown + prompt ----- */
@@ -1823,15 +1840,22 @@
         /* ----- novel reader: formatting is driven by CSS variables set from the panel ----- */
         html[data-md-nr][data-md-nr], html[data-md-nr][data-md-nr] body {
             background: var(--nr-bg) !important; background-image: none !important; color: var(--nr-fg) !important;
+            overflow-x: hidden !important; max-width: 100vw !important;
         }
-        html[data-md-nr] [data-md-nanc][data-md-nanc] { background: transparent !important; background-image: none !important; box-shadow: none !important; }
+        html[data-md-nr] [data-md-nanc][data-md-nanc] {
+            background: transparent !important; background-image: none !important; box-shadow: none !important;
+            border: 0 !important; width: 100% !important; max-width: 100% !important;
+            margin-inline: 0 !important; padding-inline: 0 !important; box-sizing: border-box !important;
+        }
         html[data-md-nr] [data-md-ntext][data-md-ntext][data-md-ntext] {
-            max-width: min(var(--nr-w), 100%) !important; width: 100% !important; margin-inline: auto !important;
+            box-sizing: border-box !important;
+            max-width: min(var(--nr-w), 100vw) !important; width: 100% !important; margin-inline: auto !important;
+            padding: 68px 20px 88px !important;
             font-family: var(--nr-ff) !important; font-size: var(--nr-fs) !important; line-height: var(--nr-lh) !important;
             letter-spacing: var(--nr-ls) !important; text-align: var(--nr-ta) !important; color: var(--nr-fg) !important;
             -webkit-user-select: text !important; user-select: text !important; -webkit-touch-callout: default !important;
             background: transparent !important; border: 0 !important; box-shadow: none !important;
-            hyphens: auto; -webkit-hyphens: auto; overflow-wrap: anywhere;
+            hyphens: auto; -webkit-hyphens: auto; overflow-wrap: break-word; overflow-x: hidden !important;
         }
         html[data-md-nr] [data-md-ntext][data-md-ntext][data-md-ntext] * {
             color: inherit !important; font-family: inherit !important; line-height: inherit !important; letter-spacing: inherit !important;
@@ -1881,10 +1905,7 @@
         #md-dock [data-act="auto"][data-on="1"] { background: var(--lime) !important; }
 
         @media (max-width: 760px) {
-            #md-mode {
-                left: auto; right: 14px; bottom: calc(16px + env(safe-area-inset-bottom)); width: 66px; height: 66px; padding: 0;
-                flex-direction: column; justify-content: center; gap: 2px; border-radius: 50%; box-shadow: 4px 4px 0 var(--bd);
-            }
+            #md-mode { display: none !important; }
             #md-mode svg { width: 26px; height: 26px; }
             #md-mode small { display: none; }
             #md-mode b { font-size: 9.5px; letter-spacing: .06em; }
@@ -3354,13 +3375,15 @@
             box-sizing: border-box !important;
             transition: transform 0.14s ease, background-color 0.15s ease, color 0.15s ease !important;
         }
-        @media (max-width: 760px) {
+        .md-hdr-mode-btn { display: none !important; text-decoration: none !important; }
+        @media (max-width: 768px) {
+            .md-hdr-mode-btn { display: inline-flex !important; }
             .md-hdr-btn {
-                width: 36px !important;
-                height: 36px !important;
-                min-width: 36px !important;
-                min-height: 36px !important;
-                margin: 0 0 0 8px !important;
+                width: 38px !important;
+                height: 38px !important;
+                min-width: 38px !important;
+                min-height: 38px !important;
+                margin: 0 !important;
             }
         }
         .md-hdr-btn:hover { background: var(--yellow) !important; color: #000 !important; }
@@ -4800,7 +4823,7 @@
         }
         #md-rbar .md-rb-left { display: inline-flex; align-items: center; gap: 8px; justify-self: start; min-width: 0; }
         #md-rbar .md-rb-right { display: inline-flex; align-items: center; gap: 8px; justify-self: end; min-width: 0; }
-        #md-rbar .md-rb-btn {
+        #md-rbar a.md-rb-btn, #md-rbar button.md-rb-btn {
             display: inline-flex; align-items: center; justify-content: center; gap: 7px; flex: 0 0 auto;
             height: 36px; padding: 0 11px; box-sizing: border-box;
             background: var(--card); color: var(--ink) !important;
@@ -4809,7 +4832,7 @@
             text-decoration: none !important; cursor: pointer;
             transition: transform .12s ease, box-shadow .12s ease, background-color .14s ease, color .14s ease;
         }
-        #md-rbar .md-rb-btn:hover { background: var(--yellow); color: #000 !important; transform: translate(-1px, -1px); box-shadow: 3px 3px 0 var(--bd); }
+        #md-rbar a.md-rb-btn:hover, #md-rbar button.md-rb-btn:hover { background: var(--yellow); color: #000 !important; transform: translate(-1px, -1px); box-shadow: 3px 3px 0 var(--bd); }
         #md-rbar .md-rb-btn:active, #md-rbar .md-rb-chap:active, #md-dock button:active:not(:disabled) { transform: scale(0.96) !important; }
         #md-rbar .md-rb-btn svg { width: 17px; height: 17px; flex: none; }
         #md-rbar .md-rb-title {
@@ -5159,12 +5182,34 @@
 
         /* ---------- Small screens ---------- */
         @media (max-width: 760px) {
-            ${OV} #manga-info-container { grid-template-columns: 1fr; }
-            ${OV} #manga-page { position: static; flex-direction: row; flex-wrap: wrap; align-items: flex-start; }
-            ${OV} #manga-page > .center-align { flex: 0 0 38%; max-width: 180px; }
-            ${OV} #manga-page > :not(.center-align) { flex: 1 1 52%; }
-            ${OV} #R-V-B { flex: 1 1 100% !important; }
+            ${OV} #manga-info-container { grid-template-columns: 1fr; margin-top: 16px !important; gap: 16px; }
+            ${OV} #manga-page {
+                position: static !important;
+                display: grid !important;
+                grid-template-columns: 136px minmax(0, 1fr) !important;
+                grid-template-rows: auto auto 1fr !important;
+                gap: 8px 12px !important;
+                align-items: start !important;
+            }
+            ${OV} #manga-page > .center-align {
+                grid-column: 1 !important; grid-row: 1 / span 3 !important;
+                width: 100% !important; max-width: none !important; margin: 0 !important;
+            }
+            ${OV} #manga-page #read-first {
+                grid-column: 2 !important; grid-row: 1 !important;
+                width: 100% !important; min-height: 42px !important; padding: 8px 10px !important; font-size: 12.5px !important;
+            }
+            ${OV} #manga-page .md-ov-lib-btn {
+                grid-column: 2 !important; grid-row: 2 !important;
+                width: 100% !important; min-height: 42px !important; padding: 8px 10px !important; font-size: 12.5px !important;
+            }
+            ${OV} #manga-page #R-V-B {
+                grid-column: 2 !important; grid-row: 3 !important; align-self: end !important;
+                width: 100% !important; gap: 6px !important;
+            }
+            ${OV} #manga-page #R-V-B .RVB { padding: 7px 4px !important; font-size: 12px !important; }
             ${OV} :is(#manga-info-rightColumn > .light-bg, #chapters-container) { padding: 16px !important; }
+            ${OV} #manga-info-stats { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 8px !important; }
             #cw-comments :is(.widget-head, .reactions-band, .discussion-toolbar) { padding-inline: 14px !important; }
             #cw-comments #cw-list { padding-inline: 12px !important; }
             #cw-comments .tools-right, #cw-comments label.search, #cw-comments label.search input { width: 100%; }
@@ -5553,11 +5598,11 @@
         html[data-md-theme="dark"] #md-theme .md-th-moon { opacity: 1; transform: none; }
         html[data-md-theme="dark"] #md-theme .md-th-sun { opacity: 0; transform: rotate(70deg) scale(.4); }
         body > #md-theme { position: fixed; top: 10px; right: 14px; z-index: 101; margin: 0 !important; }   /* only if no header was found */
-        @media (max-width: 760px) {
-            #md-theme { width: 58px !important; height: 32px !important; margin-left: 8px !important; }
-            #md-theme .md-th-knob { top: 2px !important; left: 2px !important; width: 24px !important; height: 24px !important; }
-            html[data-md-theme="dark"] #md-theme .md-th-knob { transform: translateX(26px) !important; }
-            #md-theme .md-th-knob svg { width: 12px !important; height: 12px !important; }
+        @media (max-width: 768px) {
+            #md-theme { width: 60px !important; height: 38px !important; margin: 0 !important; flex: 0 0 auto !important; }
+            #md-theme .md-th-knob { top: 3px !important; left: 3px !important; width: 26px !important; height: 26px !important; }
+            html[data-md-theme="dark"] #md-theme .md-th-knob { transform: translateX(22px) !important; }
+            #md-theme .md-th-knob svg { width: 14px !important; height: 14px !important; }
         }
     `;
 
@@ -6290,6 +6335,12 @@
 
     async function buildNovelOverview(slug) {
         if (document.getElementById('md-novel-ov')) return;
+        if (!document.querySelector('meta[name="viewport"]')) {
+            const vp = document.createElement('meta');
+            vp.name = 'viewport';
+            vp.content = 'width=device-width, initial-scale=1, viewport-fit=cover';
+            (document.head || root).appendChild(vp);
+        }
         if (!document.getElementById('md-fonts-nr')) {
             const l = document.createElement('link');
             l.id = 'md-fonts-nr'; l.rel = 'stylesheet';
@@ -6320,9 +6371,7 @@
                     <a class="md-nn-btn" href="/lastnvupdates.php">${ICON.prev}<span>Novels</span></a>
                     <span class="md-nn-brand">MangaDemon <span class="md-nn-pill">Novel</span></span>
                 </div>
-                <div class="md-nn-right">
-                    <button type="button" class="md-nn-btn" id="md-nn-lib">${ICON.bookmark}<span>Library</span></button>
-                </div>
+                <div class="md-nn-right"></div>
             </div>
             <main id="md-novel-ov">
                 <aside class="md-nov-left">
@@ -6354,8 +6403,8 @@
                 </section>
             </main>`;
 
-        $('#md-nn-lib').addEventListener('click', () => openLibraryModal());
         setupThemeToggle();
+        decorateLibraryButtons();
         setupModeToggle();
         const libBtn = $('#md-nov-lib-btn');
         const syncLib = () => {
@@ -7067,6 +7116,19 @@
     function decorateLibraryButtons() {
         // 1. Header Bookmark button next to #md-theme
         const slot = themeSlot();
+        if (slot && !document.getElementById('md-hdr-mode') && !slot.parent.closest('#md-nov-nav')) {
+            const toN = root.dataset.mdMode !== 'novels';
+            const mb = document.createElement('a');
+            mb.id = 'md-hdr-mode';
+            mb.className = 'md-hdr-btn md-hdr-mode-btn';
+            mb.href = toN ? '/lastnvupdates.php' : '/';
+            mb.title = toN ? 'Switch to Novels' : 'Back to Comics';
+            mb.setAttribute('aria-label', mb.title);
+            mb.innerHTML = toN ? ICON.book : ICON.comic;
+            const th = document.getElementById('md-theme');
+            if (th && th.parentNode === slot.parent) slot.parent.insertBefore(mb, th);
+            else slot.parent.appendChild(mb);
+        }
         if (slot && !document.getElementById('md-lib-btn')) {
             const btn = document.createElement('button');
             btn.id = 'md-lib-btn';
