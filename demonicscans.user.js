@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         DemonicScans Neobrutalism + De-bloat
 // @namespace    https://github.com/17Arigato-jwd/neobrutal-scans
-// @version      2026-11-29.1
+// @version      2026-11-29.2
 // @description  Neobrutalist skin for DemonicScans (comic + novel sides): removes ads/popups/account UI/community links, comic<->novel switch, novel reader formatting, adds reader tools (zoom, background, .cbz download) and multi-chapter select + zip download.
 // @author       17Arigato-jwd
 // @homepageURL  https://github.com/17Arigato-jwd/neobrutal-scans
@@ -3442,9 +3442,15 @@
             gap: 12px !important;
         }
         /* Shimmer cover loader + monogram fallback */
+        .md-lib-thumb img,
+        .md-cr-thumb-wrap .md-cr-img {
+            position: relative;
+            z-index: 1;
+        }
         .md-cov-ph {
             position: absolute;
             inset: 0;
+            z-index: 0;
             display: flex;
             align-items: center;
             justify-content: center;
@@ -5794,6 +5800,7 @@
                         saveCover(job.slug, resolved);
                         $$(`[data-cov-slug="${CSS.escape(job.slug)}"]`).forEach(el => {
                             el.classList.remove('is-loading-cov');
+                            el.querySelectorAll('.md-cov-ph').forEach(p => p.remove());
                             let im = el.querySelector('img');
                             if (!im) {
                                 im = document.createElement('img');
@@ -5974,10 +5981,13 @@
         if (!items.length) { if (existing) existing.remove(); return; }
 
         const covers = getCoverCache();
+        const sig = JSON.stringify(items.slice(0, 16).map(it => [it.slug, it.nextUrl || it.chapterUrl || '', it.chapterLabel || '', it.nextLabel || '', it.cover || covers[it.slug] || '', it.pct || 0]));
+        if (existing && existing.dataset.mdCrSig === sig) return;
         const sec = existing || document.createElement('section');
         sec.id = 'md-continue-reading';
         sec.className = 'main-width';
         sec.dataset.mdContinueReading = '1';
+        sec.dataset.mdCrSig = sig;
 
         const cardsHtml = items.slice(0, 16).map(item => {
             const displayTitle = toTitleCase(item.series || item.slug);
