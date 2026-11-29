@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         DemonicScans Neobrutalism + De-bloat
 // @namespace    https://github.com/17Arigato-jwd/neobrutal-scans
-// @version      2026-11-28.3
+// @version      2026-11-28.4
 // @description  Neobrutalist skin for DemonicScans (comic + novel sides): removes ads/popups/account UI/community links, comic<->novel switch, novel reader formatting, adds reader tools (zoom, background, .cbz download) and multi-chapter select + zip download.
 // @author       17Arigato-jwd
 // @homepageURL  https://github.com/17Arigato-jwd/neobrutal-scans
@@ -3146,15 +3146,22 @@
         .md-cr-rm:hover { background: var(--pink, #ff5d8f) !important; color: #fff !important; }
         .md-cr-rm:active { transform: scale(0.96) !important; }
 
-        /* Header Bookmark button (#md-lib-btn) */
+        /* Header Bookmark button (#md-lib-btn) aligned with 40px search bar & theme toggle */
+        body > nav .innav > .flex:last-child {
+            display: flex !important;
+            align-items: center !important;
+            gap: 0 !important;
+        }
         .md-hdr-btn {
             display: inline-flex !important;
             align-items: center !important;
             justify-content: center !important;
-            width: 36px !important;
-            height: 36px !important;
+            width: 40px !important;
+            height: 40px !important;
+            min-width: 40px !important;
+            min-height: 40px !important;
             padding: 0 !important;
-            margin-right: 8px !important;
+            margin: 0 0 0 10px !important;
             border-radius: 8px !important;
             border: var(--bw) solid var(--bd) !important;
             background: var(--card) !important;
@@ -3162,7 +3169,17 @@
             box-shadow: var(--sh-sm) !important;
             cursor: pointer !important;
             flex: 0 0 auto !important;
+            box-sizing: border-box !important;
             transition: transform 0.14s ease, background-color 0.15s ease, color 0.15s ease !important;
+        }
+        @media (max-width: 760px) {
+            .md-hdr-btn {
+                width: 36px !important;
+                height: 36px !important;
+                min-width: 36px !important;
+                min-height: 36px !important;
+                margin: 0 0 0 8px !important;
+            }
         }
         .md-hdr-btn:hover { background: var(--yellow) !important; color: #000 !important; }
         .md-hdr-btn:active { transform: scale(0.96) !important; }
@@ -4979,7 +4996,7 @@
         }
 
         for (const [start, maxH] of hits) {
-            if (!start || !start.isConnected || start.closest('#cw-comments')) continue;
+            if (!start || !start.isConnected || start.closest('#cw-comments, #md-lib-modal, #md-list-picker, .md-modal-backdrop')) continue;
             let el = start;
             while (el.parentElement && el.parentElement !== document.body && el.parentElement.offsetHeight <= maxH) {
                 el = el.parentElement;
@@ -4995,7 +5012,7 @@
 
         // Full-width fixed overlays sitting directly under <body>
         document.querySelectorAll('body > div').forEach(div => {
-            if (div.id === 'forced-Search' || div.id === 'menu' || div.id === 'md-dock' || div.id === 'md-scrim' || div.id === 'md-bg' || div.id === 'md-toast') return;
+            if (div.id === 'forced-Search' || div.id === 'menu' || div.id === 'md-dock' || div.id === 'md-scrim' || div.id === 'md-bg' || div.id === 'md-toast' || div.id === 'md-lib-modal' || div.id === 'md-list-picker' || div.classList.contains('md-modal-backdrop')) return;
             const s = getComputedStyle(div);
             if (s.position === 'fixed' && +s.zIndex > 999 && div.offsetWidth >= innerWidth * 0.9) div.remove();
         });
