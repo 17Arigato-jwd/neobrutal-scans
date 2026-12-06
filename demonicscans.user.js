@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         DemonicScans Neobrutalism + De-bloat
 // @namespace    https://github.com/17Arigato-jwd/neobrutal-scans
-// @version      2026-12-06.9
+// @version      2026-12-06.10
 // @description  Neobrutalist skin for DemonicScans (comic + novel sides): removes ads/popups/account UI/community links, comic<->novel switch, novel reader formatting, adds reader tools (zoom, background, .cbz download) and multi-chapter select + zip download.
 // @author       17Arigato-jwd
 // @homepageURL  https://github.com/17Arigato-jwd/neobrutal-scans
@@ -4673,6 +4673,75 @@
             min-height: 140px; background: var(--soft); color: var(--muted);
             border-inline: var(--bw) solid var(--rail);
         }
+        ${CP} .md-pg-wrap {
+            position: relative !important; display: block !important; margin: 0 auto !important;
+            width: min(100%, calc(var(--md-base) * var(--md-zoom))) !important; max-width: 100% !important;
+            background: var(--soft); border-inline: var(--bw) solid var(--rail);
+            overflow: hidden; box-sizing: border-box;
+        }
+        ${CP} .md-pg-wrap[data-md-state="queued"],
+        ${CP} .md-pg-wrap[data-md-state="loading"],
+        ${CP} .md-pg-wrap[data-md-state="error"] {
+            min-height: clamp(260px, 44vh, 420px);
+        }
+        ${CP} .md-pg-wrap > img.imgholder {
+            width: 100% !important; max-width: 100% !important; margin: 0 !important;
+            border-inline: 0 !important; min-height: 0 !important;
+            transition: filter .55s cubic-bezier(.22, 1, .36, 1), transform .55s cubic-bezier(.22, 1, .36, 1), opacity .45s ease;
+        }
+        ${CP} .md-pg-wrap[data-md-state="queued"] > img.imgholder {
+            opacity: 0; filter: blur(12px); transform: scale(1.02);
+        }
+        ${CP} .md-pg-wrap[data-md-state="loading"] > img.imgholder {
+            opacity: 0.72; filter: blur(9px) saturate(0.95); transform: scale(1.015);
+        }
+        ${CP} .md-pg-wrap[data-md-state="loaded"] > img.imgholder {
+            opacity: 1; filter: blur(0); transform: none;
+        }
+        ${CP} .md-pg-wrap::before {
+            content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none;
+            background: linear-gradient(to bottom,
+                rgba(16, 13, 28, 0.42) 0%,
+                rgba(16, 13, 28, 0.14) 16%,
+                rgba(16, 13, 28, 0.14) 84%,
+                rgba(16, 13, 28, 0.42) 100%);
+            backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
+            -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 10%, #000 90%, transparent 100%);
+            mask-image: linear-gradient(to bottom, transparent 0%, #000 10%, #000 90%, transparent 100%);
+            opacity: 0; transition: opacity .5s ease;
+        }
+        ${CP} .md-pg-wrap[data-md-state="queued"]::before,
+        ${CP} .md-pg-wrap[data-md-state="loading"]::before { opacity: 1; }
+        ${CP} .md-pg-spin {
+            position: absolute; inset: 0; z-index: 2; pointer-events: none;
+            display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+            opacity: 1; transform: scale(1);
+            transition: opacity .4s ease, transform .4s ease;
+        }
+        ${CP} .md-pg-wrap[data-md-state="loaded"] .md-pg-spin {
+            opacity: 0; transform: scale(0.92); pointer-events: none;
+        }
+        ${CP} .md-pg-wrap[data-md-state="error"] .md-pg-spin { pointer-events: auto; cursor: pointer; }
+        ${CP} .md-pg-ring {
+            width: 38px; height: 38px; border-radius: 50%;
+            border: 3.5px solid rgba(255, 255, 255, 0.22);
+            border-top-color: var(--yellow);
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
+            animation: mdPgSpin .78s linear infinite;
+        }
+        ${CP} .md-pg-wrap[data-md-state="loaded"] .md-pg-ring,
+        ${CP} .md-pg-wrap[data-md-state="error"] .md-pg-ring { animation: none; }
+        ${CP} .md-pg-wrap[data-md-state="error"] .md-pg-ring { border-color: var(--pink); }
+        ${CP} .md-pg-num {
+            padding: 3px 10px; border-radius: 999px;
+            background: rgba(14, 11, 24, 0.78); color: #ffffff;
+            border: 2px solid var(--bd); box-shadow: var(--sh-sm);
+            font: 800 11px/1.2 'JetBrains Mono', monospace; letter-spacing: .04em;
+        }
+        @keyframes mdPgSpin { to { transform: rotate(360deg); } }
+        html[data-md-page="chapter"][data-md-stretch="1"] .md-pg-wrap {
+            width: 100vw !important; max-width: 100vw !important; border-inline: 0 !important;
+        }
         ${CP} #discuscontainer { display: block !important; }
         ${CP} #cw-comments { display: block !important; }
         ${CP} .chapter-info {
@@ -4948,6 +5017,10 @@
             min-width: 68px; text-align: right; font: 800 12.5px/1 'JetBrains Mono', monospace;
             font-variant-numeric: tabular-nums; color: var(--ink);
         }
+        .md-range-ticks {
+            display: flex; justify-content: space-between; padding: 0 6px;
+            font: 700 10.5px/1 'JetBrains Mono', monospace; color: var(--muted);
+        }
         /* End-of-Chapter Atmospheric Stage (#md-eoc) — cover-tinted glow + Neobrutalist frame wrapping comments */
         #md-eoc {
             --eoc-r: 112; --eoc-g: 52; --eoc-b: 168;
@@ -5105,10 +5178,11 @@
 
         /* Mobile Chapter Reader Optimizations (<= 768px) */
         @media (max-width: 768px) {
-            ${CP} img.imgholder {
+            ${CP} img.imgholder, ${CP} .md-pg-wrap {
                 width: 100% !important; max-width: 100vw !important;
-                border-inline: 0 !important; min-height: 100px;
+                border-inline: 0 !important;
             }
+            ${CP} img.imgholder { min-height: 100px; }
             #md-rbar {
                 grid-template-columns: auto minmax(0, 1fr) auto;
                 gap: 6px; padding: max(8px, env(safe-area-inset-top)) 10px 8px;
@@ -8301,7 +8375,7 @@
     }
 
     function pageImages() {
-        return $$('img.imgholder').filter(img => !/\/img\//.test(img.getAttribute('src') || ''));
+        return $$('img.imgholder').filter(img => !/\/img\//.test(img.dataset.mdSrc || img.getAttribute('src') || ''));
     }
 
     function toast(msg, ms = 2200) {
@@ -8348,7 +8422,16 @@
     const MIRRORS = [['demoniclibs.com', 'librarydm.com'], ['librarydm.com', 'demoniclibs.com']];
     const swapMirror = url => { for (const [a, b] of MIRRORS) if (url.includes(a)) return url.replace(a, b); return url; };
     function switchMirror() {
-        pageImages().forEach(img => { img.src = swapMirror(img.src); });
+        pageImages().forEach(img => {
+            const cur = img.dataset.mdSrc || img.getAttribute('src') || '';
+            const next = swapMirror(cur);
+            if (img.dataset.mdSrc) img.dataset.mdSrc = next;
+            const wrap = img.closest('.md-pg-wrap');
+            if (!wrap || wrap.dataset.mdState !== 'queued') {
+                if (wrap) wrap.dataset.mdState = 'loading';
+                img.src = next;
+            }
+        });
         toast('Switched image mirror');
     }
 
@@ -8520,7 +8603,7 @@
     }
 
     async function buildCbz(ctx, onProgress, ctl) {
-        const srcs = ctx.srcs || pageImages().map(i => i.currentSrc || i.src);
+        const srcs = ctx.srcs || pageImages().map(i => i.dataset.mdSrc || i.currentSrc || i.src);
         if (!srcs.length) throw new Error('no pages found');
         const total = srcs.length, out = new Array(total);
         let next = 0, done = 0;
@@ -8783,6 +8866,130 @@
         if (curEl) requestAnimationFrame(() => curEl.scrollIntoView({ block: 'center' }));
     }
 
+    const PAGE_BATCH_STOPS = [1, 2, 3, 5, 10, 0]; // 0 = All
+    function getPageBatch() {
+        const raw = Number(store.get('pageLoadBatch', 3));
+        return PAGE_BATCH_STOPS.includes(raw) ? raw : 3;
+    }
+
+    const pageLoader = {
+        queue: [],
+        active: 0,
+        io: null,
+        limit() { const v = getPageBatch(); return v === 0 ? Infinity : v; },
+        pump() {
+            const lim = this.limit();
+            while (this.active < lim && this.queue.length) {
+                const item = this.queue.shift();
+                if (!item || !item.img.isConnected || item.wrap.dataset.mdState === 'loaded') continue;
+                this.start(item);
+            }
+        },
+        start(item) {
+            const { img, wrap } = item;
+            if (item.started) return;
+            item.started = true;
+            this.active++;
+            wrap.dataset.mdState = 'loading';
+            let done = false;
+            const finish = ok => {
+                if (done) return;
+                done = true;
+                clearTimeout(guard);
+                const finalize = () => {
+                    wrap.dataset.mdState = ok ? 'loaded' : 'error';
+                    if (!ok) {
+                        const num = $('.md-pg-num', wrap);
+                        if (num) num.textContent = `Page ${item.idx + 1} · Tap to retry`;
+                    }
+                    this.active = Math.max(0, this.active - 1);
+                    this.pump();
+                };
+                if (ok && typeof img.decode === 'function') img.decode().then(finalize, finalize);
+                else finalize();
+            };
+            const guard = setTimeout(() => finish(img.complete && img.naturalWidth > 0), 18000);
+            img.addEventListener('load', () => finish(true), { once: true });
+            img.addEventListener('error', () => finish(false), { once: true });
+            img.loading = 'eager';
+            img.decoding = 'async';
+            const srcUrl = img.dataset.mdSrc || img.getAttribute('data-src') || '';
+            if (img.dataset.mdSrcset) img.setAttribute('srcset', img.dataset.mdSrcset);
+            if (srcUrl && img.getAttribute('src') !== srcUrl) img.src = srcUrl;
+            if (img.complete && img.naturalWidth > 0) finish(true);
+        },
+        prioritize(item) {
+            if (!item || item.started || item.wrap.dataset.mdState === 'loaded') return;
+            const i = this.queue.indexOf(item);
+            if (i > 0) { this.queue.splice(i, 1); this.queue.unshift(item); }
+            this.pump();
+        },
+        setBatch(val) {
+            const clean = PAGE_BATCH_STOPS.includes(Number(val)) ? Number(val) : 3;
+            store.set('pageLoadBatch', clean);
+            this.pump();
+        }
+    };
+
+    function setupSequentialPages() {
+        if (isNovelChapter()) return;
+        const imgs = pageImages();
+        if (!imgs.length) return;
+        if (!pageLoader.io && typeof IntersectionObserver !== 'undefined') {
+            pageLoader.io = new IntersectionObserver(entries => {
+                for (const en of entries) {
+                    if (en.isIntersecting && en.target.__mdPgItem) pageLoader.prioritize(en.target.__mdPgItem);
+                }
+            }, { rootMargin: '600px 0px' });
+        }
+        const total = imgs.length;
+        const batch = getPageBatch();
+        imgs.forEach((img, idx) => {
+            if (img.dataset.mdPgInit === '1') return;
+            img.dataset.mdPgInit = '1';
+            const realSrc = img.dataset.mdSrc || img.getAttribute('data-src') || img.getAttribute('src') || '';
+            if (!realSrc) return;
+            img.dataset.mdSrc = realSrc;
+            if (img.getAttribute('srcset')) img.dataset.mdSrcset = img.getAttribute('srcset');
+
+            const wrap = document.createElement('div');
+            wrap.className = 'md-pg-wrap';
+            wrap.dataset.mdState = 'queued';
+            const spin = document.createElement('div');
+            spin.className = 'md-pg-spin';
+            spin.setAttribute('aria-hidden', 'true');
+            spin.innerHTML = `<span class="md-pg-ring"></span><span class="md-pg-num">Page ${idx + 1} / ${total}</span>`;
+
+            if (img.parentNode) img.parentNode.insertBefore(wrap, img);
+            wrap.appendChild(img);
+            wrap.appendChild(spin);
+
+            const item = { img, wrap, idx, started: false };
+            wrap.__mdPgItem = item;
+            spin.addEventListener('click', () => {
+                if (wrap.dataset.mdState !== 'error') return;
+                const num = $('.md-pg-num', wrap);
+                if (num) num.textContent = `Page ${idx + 1} / ${total}`;
+                item.started = false;
+                const u = img.dataset.mdSrc || '';
+                if (u) img.dataset.mdSrc = u + (u.includes('?') ? '&' : '?') + '_r=' + Date.now();
+                pageLoader.start(item);
+            });
+
+            if (img.complete && img.naturalWidth > 0) {
+                wrap.dataset.mdState = 'loaded';
+                return;
+            }
+            if (batch !== 0) {
+                img.removeAttribute('src');
+                img.removeAttribute('srcset');
+            }
+            pageLoader.queue.push(item);
+            if (pageLoader.io) pageLoader.io.observe(wrap);
+        });
+        pageLoader.pump();
+    }
+
     function applyEocVisibility(hidden) {
         const off = !!hidden;
         store.set('eocHidden', off);
@@ -8806,6 +9013,9 @@
             const speed = Number(store.get('autoScrollSpeed', 150)) || 150;
             const progSide = store.get('progSide', 'right');
             const eocHidden = !!store.get('eocHidden', false);
+            const batchVal = getPageBatch();
+            const batchIdx = Math.max(0, PAGE_BATCH_STOPS.indexOf(batchVal));
+            const batchLbl = v => (v === 0 ? 'All' : v + (v === 1 ? ' page' : ' pages'));
             wrap.innerHTML = `<div class="md-modal" role="dialog" aria-label="Reader Settings">
                 <div class="md-modal-hd">
                     <h3>Reader Settings</h3>
@@ -8825,6 +9035,14 @@
                             <input type="range" id="md-set-speed" min="40" max="800" step="20" value="${speed}">
                             <span class="md-range-val" id="md-set-speed-val">${speed} px/s</span>
                         </div>
+                    </div>
+                    <div class="md-set-sec">
+                        <span class="md-set-lbl">Sequential Page Load</span>
+                        <div class="md-range-row">
+                            <input type="range" id="md-set-batch" min="0" max="${PAGE_BATCH_STOPS.length - 1}" step="1" value="${batchIdx}">
+                            <span class="md-range-val" id="md-set-batch-val">${batchLbl(batchVal)}</span>
+                        </div>
+                        <div class="md-range-ticks"><span>1</span><span>2</span><span>3</span><span>5</span><span>10</span><span>All</span></div>
                     </div>
                     <div class="md-set-sec">
                         <span class="md-set-lbl">Progress Rail</span>
@@ -8855,13 +9073,23 @@
             };
             spInp.addEventListener('input', syncSpeed);
             spInp.addEventListener('change', syncSpeed);
-            $('[data-g="prog"] button', wrap).forEach(b => b.addEventListener('click', () => {
+            const btInp = $('#md-set-batch', wrap);
+            const btVal = $('#md-set-batch-val', wrap);
+            const syncBatch = () => {
+                const idx = Math.max(0, Math.min(PAGE_BATCH_STOPS.length - 1, Number(btInp.value) || 0));
+                const v = PAGE_BATCH_STOPS[idx];
+                btVal.textContent = batchLbl(v);
+                pageLoader.setBatch(v);
+            };
+            btInp.addEventListener('input', syncBatch);
+            btInp.addEventListener('change', syncBatch);
+            $$('[data-g="prog"] button', wrap).forEach(b => b.addEventListener('click', () => {
                 store.set('progSide', b.dataset.v);
                 const rail = document.getElementById('md-progress');
                 if (rail && rail.__update) rail.__update();
                 render();
             }));
-            $('[data-g="eoc"] button', wrap).forEach(b => b.addEventListener('click', () => {
+            $$('[data-g="eoc"] button', wrap).forEach(b => b.addEventListener('click', () => {
                 applyEocVisibility(b.dataset.v === 'hide');
                 render();
             }));
@@ -9223,6 +9451,7 @@
             applyBg(store.get('bg', 'paper'));
             applyZoom(store.get('zoom', 1));
         }
+        setupSequentialPages();
         navButtons(ctx);
         buildReaderBar(ctx);
         buildDock(ctx);
@@ -9883,7 +10112,7 @@
         timer = setTimeout(run, 150);
     }
 
-    addEventListener('DOMContentLoaded', schedule);
+    addEventListener('DOMContentLoaded', () => { try { if (PAGE() === 'chapter' && !isNovelChapter()) setupSequentialPages(); } catch (_) {} schedule(); });
     addEventListener('load', schedule);
     new MutationObserver(muts => {
         if (document.documentElement && document.documentElement.classList.contains('reader-membership-open')) {
@@ -9894,7 +10123,7 @@
             purgeMembershipPopup();
         }
         // ignore our own widgets (progress text updates etc.) so they don't re-trigger a full pass
-        if (muts.every(m => { const el = m.target.nodeType === 1 ? m.target : m.target.parentElement; return el && el.closest('#md-hero, #md-continue-reading, #md-dock, #md-rbar, #md-progress, #md-loader, #md-eoc, #md-toast, #md-scrim, #md-sel-bar, #md-novel-ov, #md-nov-nav, .md-modal-backdrop'); })) return;
+        if (muts.every(m => { const el = m.target.nodeType === 1 ? m.target : m.target.parentElement; return el && el.closest('#md-hero, #md-continue-reading, #md-dock, #md-rbar, #md-progress, #md-loader, #md-eoc, #md-toast, #md-scrim, #md-sel-bar, #md-novel-ov, #md-nov-nav, .md-modal-backdrop, .md-pg-wrap'); })) return;
         schedule();
     }).observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
 })();
