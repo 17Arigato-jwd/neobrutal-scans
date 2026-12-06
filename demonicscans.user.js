@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         DemonicScans Neobrutalism + De-bloat
 // @namespace    https://github.com/17Arigato-jwd/neobrutal-scans
-// @version      2026-12-06.6
+// @version      2026-12-06.7
 // @description  Neobrutalist skin for DemonicScans (comic + novel sides): removes ads/popups/account UI/community links, comic<->novel switch, novel reader formatting, adds reader tools (zoom, background, .cbz download) and multi-chapter select + zip download.
 // @author       17Arigato-jwd
 // @homepageURL  https://github.com/17Arigato-jwd/neobrutal-scans
@@ -4951,7 +4951,7 @@
         /* End-of-Chapter Atmospheric Stage (#md-eoc) — cover-tinted glow + Neobrutalist frame wrapping comments */
         #md-eoc {
             --eoc-r: 112; --eoc-g: 52; --eoc-b: 168;
-            position: relative !important; overflow: hidden !important;
+            display: block !important; position: relative !important; overflow: visible !important;
             width: min(var(--col-r), calc(100% - 24px), 960px) !important;
             margin: 36px auto 92px !important; padding: 0 !important; box-sizing: border-box !important;
             background: #120c21 !important;
@@ -4963,11 +4963,13 @@
             --eoc-r: 28; --eoc-g: 106; --eoc-b: 96;
         }
         #md-eoc .md-eoc-bg {
-            position: absolute !important; inset: -28px !important; z-index: 0; pointer-events: none;
+            position: absolute !important; inset: 0 !important; z-index: 0 !important; pointer-events: none;
+            overflow: hidden !important; border-radius: calc(16px - var(--bw)) !important;
             background: #120c21;
         }
         #md-eoc .md-eoc-bg img {
             width: 100%; height: 100%; object-fit: cover; display: block;
+            transform: scale(1.18);
             filter: blur(34px) saturate(1.4) brightness(0.42);
             opacity: 0; transition: opacity .45s ease;
         }
@@ -4983,37 +4985,44 @@
                     rgba(18, 12, 33, 0.98) 100%);
             transition: background .45s ease;
         }
-        #md-eoc .md-eoc-inner {
-            position: relative !important; z-index: 1; display: flex !important; flex-direction: column !important; gap: 16px !important;
-            padding: 22px 22px 24px !important; margin: 0 !important; top: auto !important; transform: none !important;
-            box-sizing: border-box !important;
+        html #md-eoc > .md-eoc-inner {
+            position: relative !important; inset: auto !important; z-index: 1 !important;
+            display: flex !important; flex-direction: column !important; gap: 16px !important;
+            padding: 24px 22px 24px !important; margin: 0 !important;
+            transform: none !important; translate: none !important; box-sizing: border-box !important;
         }
-        #md-eoc .md-eoc-top {
+        html #md-eoc .md-eoc-top {
+            position: relative !important; inset: auto !important;
             display: flex !important; flex-wrap: wrap !important; align-items: center !important; justify-content: space-between !important;
-            gap: 10px !important; margin: 0 !important; padding: 0 !important; top: auto !important; transform: none !important;
+            gap: 10px !important; margin: 0 !important; padding: 0 !important;
+            transform: none !important; translate: none !important;
         }
-        #md-eoc .md-eoc-pill {
+        html #md-eoc .md-eoc-pill {
+            position: relative !important; inset: auto !important;
             display: inline-flex !important; align-items: center !important; gap: 9px !important;
             height: 44px !important; box-sizing: border-box !important; margin: 0 !important; padding: 0 15px 0 5px !important;
             background: rgba(14, 11, 24, 0.74) !important; color: #ffffff !important; text-decoration: none !important;
             border: 2.5px solid var(--bd) !important; border-radius: 999px !important; box-shadow: var(--sh-sm) !important;
             font: 800 12px/1 'DM Sans', sans-serif !important; text-transform: uppercase; letter-spacing: .05em;
             backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+            translate: none !important;
             transition: transform .12s ease, background-color .14s ease, box-shadow .12s ease;
         }
-        #md-eoc .md-eoc-pill:hover { background: var(--yellow) !important; color: #000000 !important; transform: translate(-1px, -1px); box-shadow: 3px 3px 0 var(--bd) !important; }
-        #md-eoc .md-eoc-pill:active { transform: scale(0.96); }
+        html #md-eoc .md-eoc-pill:hover { background: var(--yellow) !important; color: #000000 !important; transform: translate(-1px, -1px); box-shadow: 3px 3px 0 var(--bd) !important; }
+        html #md-eoc .md-eoc-pill:active { transform: scale(0.96); }
         #md-eoc .md-eoc-ava {
             width: 32px !important; height: 32px !important; border-radius: 50% !important; overflow: hidden !important; flex: 0 0 32px !important;
             border: 2px solid var(--bd) !important; background: rgba(255,255,255,.12);
             display: grid !important; place-items: center !important; font: 900 11px/1 'DM Sans', sans-serif; color: #fff;
         }
         #md-eoc .md-eoc-ava img { width: 100%; height: 100%; object-fit: cover; display: block; }
-        #md-eoc .md-eoc-acts {
+        html #md-eoc .md-eoc-acts {
+            position: relative !important; inset: auto !important;
             display: inline-flex !important; align-items: center !important; gap: 6px !important;
             height: 44px !important; box-sizing: border-box !important; margin: 0 !important; padding: 0 6px !important;
             background: rgba(14, 11, 24, 0.74) !important; border: 2.5px solid var(--bd) !important; border-radius: 999px !important;
             box-shadow: var(--sh-sm) !important; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+            transform: none !important; translate: none !important;
         }
         #md-eoc .md-eoc-act-btn {
             display: inline-flex !important; align-items: center !important; gap: 6px !important;
@@ -5047,13 +5056,13 @@
         }
         #md-eoc .md-eoc-artwrap img.is-ready { opacity: 1; }
         #md-eoc .md-eoc-btxt {
-            position: relative; z-index: 2; width: 100%; margin-top: -54px; padding: 0 18px 4px;
+            position: relative; z-index: 2; width: 100%; max-width: 780px; margin: -40px auto 0; padding: 0 18px 4px;
             text-align: center; box-sizing: border-box;
             display: flex; flex-direction: column; align-items: center; gap: 8px;
         }
         #md-eoc .md-eoc-btxt h2 {
-            margin: 0; font: 900 clamp(20px, 3vw, 30px)/1.14 'DM Sans', sans-serif;
-            color: #ffffff; text-wrap: balance; text-shadow: 0 2px 12px rgba(0,0,0,0.7);
+            margin: 0; font: 900 clamp(18px, 2.6vw, 28px)/1.18 'DM Sans', sans-serif;
+            color: #ffffff; text-wrap: balance; overflow-wrap: anywhere; text-shadow: 0 2px 12px rgba(0,0,0,0.7);
         }
         html[data-md-mode="novels"] #md-eoc .md-eoc-btxt h2 { font-family: 'Lora', Georgia, serif; }
         #md-eoc .md-eoc-chap-tag {
@@ -5117,9 +5126,11 @@
                 width: calc(100% - 16px) !important; margin: 22px auto 88px !important; padding: 0 !important;
                 border-radius: 14px !important;
             }
-            #md-eoc .md-eoc-inner { gap: 12px !important; padding: 16px 14px 18px !important; }
-            #md-eoc .md-eoc-top { gap: 8px; }
-            #md-eoc .md-eoc-pill { min-height: 36px; padding: 3px 11px 3px 4px; font-size: 11px; }
+            #md-eoc .md-eoc-bg { border-radius: calc(14px - var(--bw)) !important; }
+            html #md-eoc > .md-eoc-inner { gap: 12px !important; padding: 18px 14px 18px !important; }
+            html #md-eoc .md-eoc-top { gap: 8px !important; }
+            html #md-eoc .md-eoc-pill, html #md-eoc .md-eoc-acts { height: 38px !important; }
+            html #md-eoc .md-eoc-pill { padding: 0 11px 0 4px !important; font-size: 11px !important; }
             #md-eoc .md-eoc-ava { width: 28px; height: 28px; flex-basis: 28px; }
             #md-eoc .md-eoc-act-btn { height: 30px; padding: 0 9px; font-size: 10.5px; }
             #md-eoc .md-eoc-banner { min-height: 220px; padding: 8px 0 4px; }
@@ -9052,8 +9063,8 @@
 
         wrap.innerHTML = `
             <div class="md-eoc-bg" aria-hidden="true"><img alt="" decoding="async"></div>
-            <div class="md-eoc-inner">
-                <div class="md-eoc-top">
+            <div class="md-eoc-inner" style="position:relative;margin:0;top:auto;transform:none;">
+                <div class="md-eoc-top" style="position:relative;margin:0;padding:0;top:auto;transform:none;">
                     <a class="md-eoc-pill" href="${escA(seriesUrl)}">
                         <span class="md-eoc-ava">${esc(seriesTitle.slice(0, 2).toUpperCase())}</span>
                         <span>Series Page</span>
