@@ -216,8 +216,6 @@
 
     'use strict';
 
-    'use strict';
-
     const readingImport = (() => {
         const mangaReadSource = '2681651342533848540';
         const mangaDemonSource = '2900023289777642714';
@@ -418,8 +416,6 @@
 
     'use strict';
 
-    'use strict';
-
     const nativeReadingImport = (() => {
         function latestChapter(entry) {
             return entry.chapters.reduce((latest, chapter) =>
@@ -563,8 +559,6 @@
 
     'use strict';
 
-    'use strict';
-
     const readingBackup = (() => {
         const format = 'neobrutal-scans-reading';
         const maxBytes = 16 * 1024 * 1024;
@@ -678,8 +672,6 @@
 
         return { read, create, createTachibk };
     })();
-
-    'use strict';
 
     'use strict';
 
@@ -802,8 +794,6 @@
             return update;
         }
     }
-
-    'use strict';
 
     'use strict';
 

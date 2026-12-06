@@ -119,5 +119,3 @@ function mountLocalBookshelf(site, load, save, openShelf, openBackup, reportErro
         return update;
     }
 }
-
-'use strict';

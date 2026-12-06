@@ -113,5 +113,3 @@ const readingBackup = (() => {
 
     return { read, create, createTachibk };
 })();
-
-'use strict';

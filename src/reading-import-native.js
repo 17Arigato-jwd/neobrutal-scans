@@ -140,5 +140,3 @@ const nativeReadingImport = (() => {
 
     return { collect, updates, save };
 })();
-
-'use strict';

@@ -186,5 +186,3 @@ const tachibk = (() => {
 
     return { read, write };
 })();
-
-'use strict';

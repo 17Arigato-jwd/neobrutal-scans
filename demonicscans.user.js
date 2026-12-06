@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         DemonicScans Neobrutalism + De-bloat
 // @namespace    https://github.com/17Arigato-jwd/neobrutal-scans
-// @version      2026-11-29.16
+// @version      2026-12-06.1
 // @description  Neobrutalist skin for DemonicScans (comic + novel sides): removes ads/popups/account UI/community links, comic<->novel switch, novel reader formatting, adds reader tools (zoom, background, .cbz download) and multi-chapter select + zip download.
 // @author       17Arigato-jwd
 // @homepageURL  https://github.com/17Arigato-jwd/neobrutal-scans
@@ -228,8 +228,6 @@
 
     'use strict';
 
-    'use strict';
-
     const readingImport = (() => {
         const mangaReadSource = '2681651342533848540';
         const mangaDemonSource = '2900023289777642714';
@@ -430,8 +428,6 @@
 
     'use strict';
 
-    'use strict';
-
     const nativeReadingImport = (() => {
         function latestChapter(entry) {
             return entry.chapters.reduce((latest, chapter) =>
@@ -575,8 +571,6 @@
 
     'use strict';
 
-    'use strict';
-
     const readingBackup = (() => {
         const format = 'neobrutal-scans-reading';
         const maxBytes = 16 * 1024 * 1024;
@@ -690,8 +684,6 @@
 
         return { read, create, createTachibk };
     })();
-
-    'use strict';
 
     'use strict';
 
@@ -814,8 +806,6 @@
             return update;
         }
     }
-
-    'use strict';
 
     'use strict';
 
@@ -1917,7 +1907,7 @@
             #md-np .np-r { grid-template-columns: 62px 1fr auto; }
             #md-dock { display: grid !important; grid-template-columns: repeat(7, 1fr) !important; gap: 5px !important; padding: 6px !important; left: 8px !important; right: 8px !important; transform: none !important; max-width: none !important; bottom: calc(8px + env(safe-area-inset-bottom)) !important; }
             #md-dock.hide { transform: translateY(calc(100% + 28px)) !important; }
-            #md-dock button { height: 38px !important; min-width: 0 !important; width: 100% !important; padding: 0 2px !important; }
+            #md-dock button { height: 42px !important; min-width: 0 !important; width: 100% !important; padding: 0 2px !important; border-radius: 9px !important; }
             #md-dock .md-sep { display: none !important; }
             #md-dock .md-lbl { display: none !important; }
             #md-dock .md-dl { min-width: 0 !important; grid-column: span 2; }
@@ -4804,8 +4794,7 @@
 
         /* Synced Reader Top Bar (#md-rbar), Clamped Progress Rail (#md-progress), Icon Swaps & Modals */
         html[data-md-page="chapter"] body > nav { display: none !important; }
-        html[data-md-page="chapter"] .chapter-info:has(h1),
-        html[data-md-page="chapter"][data-md-mode="novels"] .chapter-info { display: none !important; }
+        html[data-md-page="chapter"] .chapter-info { display: none !important; }
         html[data-md-nr] [data-md-ntext][data-md-ntext][data-md-ntext] { padding-top: 36px !important; padding-bottom: 64px !important; }
         #disqus_thread, #discuscontainer:has(#disqus_thread), center:has(#disqus_thread) { display: none !important; }
         html[data-md-page="chapter"][data-md-stretch="1"] img.imgholder {
@@ -4915,12 +4904,176 @@
             min-width: 68px; text-align: right; font: 800 12.5px/1 'JetBrains Mono', monospace;
             font-variant-numeric: tabular-nums; color: var(--ink);
         }
-        @media (max-width: 720px) {
-            #md-rbar { gap: 6px; padding: max(8px, env(safe-area-inset-top)) 10px 8px; }
+        /* End-of-Chapter Atmospheric Stage (#md-eoc) — cover-tinted glow + Neobrutalist frame wrapping comments */
+        #md-eoc {
+            --eoc-r: 96; --eoc-g: 48; --eoc-b: 152;
+            --eoc-dr: 22; --eoc-dg: 14; --eoc-db: 38;
+            position: relative; overflow: hidden;
+            width: min(var(--col-r), calc(100% - 24px), 960px);
+            margin: 36px auto 92px; padding: 20px; box-sizing: border-box;
+            background: rgb(var(--eoc-dr), var(--eoc-dg), var(--eoc-db));
+            color: #ffffff;
+            border: var(--bw) solid var(--bd); border-radius: 16px; box-shadow: var(--sh);
+            font-family: 'DM Sans', system-ui, sans-serif; text-align: left;
+        }
+        html[data-md-mode="novels"] #md-eoc {
+            --eoc-r: 28; --eoc-g: 106; --eoc-b: 96;
+            --eoc-dr: 13; --eoc-dg: 24; --eoc-db: 36;
+        }
+        #md-eoc .md-eoc-bg {
+            position: absolute; inset: -28px; z-index: 0; pointer-events: none;
+            background: rgb(var(--eoc-dr), var(--eoc-dg), var(--eoc-db));
+        }
+        #md-eoc .md-eoc-bg img {
+            width: 100%; height: 100%; object-fit: cover; display: block;
+            filter: blur(28px) saturate(1.35) brightness(0.42);
+            opacity: 0; transition: opacity .35s ease;
+        }
+        #md-eoc .md-eoc-bg img.is-ready { opacity: .92; }
+        #md-eoc .md-eoc-bg::after {
+            content: ""; position: absolute; inset: 0;
+            background: radial-gradient(ellipse 90% 60% at 50% 14%,
+                rgba(var(--eoc-r), var(--eoc-g), var(--eoc-b), 0.52) 0%,
+                rgba(var(--eoc-r), var(--eoc-g), var(--eoc-b), 0.78) 48%,
+                rgba(var(--eoc-dr), var(--eoc-dg), var(--eoc-db), 0.96) 100%);
+        }
+        #md-eoc .md-eoc-inner {
+            position: relative; z-index: 1; display: flex; flex-direction: column; gap: 16px;
+        }
+        #md-eoc .md-eoc-top {
+            display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+        }
+        #md-eoc .md-eoc-pill {
+            display: inline-flex; align-items: center; gap: 9px; min-height: 40px; padding: 4px 14px 4px 5px;
+            background: rgba(14, 11, 24, 0.72); color: #ffffff !important; text-decoration: none !important;
+            border: 2.5px solid var(--bd); border-radius: 999px; box-shadow: var(--sh-sm);
+            font: 800 12px/1 'DM Sans', sans-serif; text-transform: uppercase; letter-spacing: .05em;
+            backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+            transition: transform .12s ease, background-color .14s ease, box-shadow .12s ease;
+        }
+        #md-eoc .md-eoc-pill:hover { background: var(--yellow); color: #000 !important; transform: translate(-1px, -1px); box-shadow: 3px 3px 0 var(--bd); }
+        #md-eoc .md-eoc-pill:active { transform: scale(0.96); }
+        #md-eoc .md-eoc-ava {
+            width: 32px; height: 32px; border-radius: 50%; overflow: hidden; flex: 0 0 32px;
+            border: 2px solid var(--bd); background: rgba(255,255,255,.12);
+            display: grid; place-items: center; font: 900 11px/1 'DM Sans', sans-serif; color: #fff;
+        }
+        #md-eoc .md-eoc-ava img { width: 100%; height: 100%; object-fit: cover; display: block; }
+        #md-eoc .md-eoc-acts {
+            display: inline-flex; align-items: center; gap: 6px; padding: 4px 6px;
+            background: rgba(14, 11, 24, 0.72); border: 2.5px solid var(--bd); border-radius: 999px;
+            box-shadow: var(--sh-sm); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+        }
+        #md-eoc .md-eoc-act-btn {
+            display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 11px;
+            border-radius: 999px; border: 2px solid var(--bd); background: rgba(255,255,255,0.12); color: #fff;
+            font: 800 11.5px/1 'DM Sans', sans-serif; text-transform: uppercase; letter-spacing: .04em;
+            cursor: pointer; transition: transform .12s ease, background-color .14s ease, color .14s ease;
+        }
+        #md-eoc .md-eoc-act-btn svg { width: 15px; height: 15px; flex: none; }
+        #md-eoc .md-eoc-act-btn:hover { background: var(--yellow); color: #000; }
+        #md-eoc .md-eoc-act-btn.is-saved { background: var(--lime); color: #fff; }
+        #md-eoc .md-eoc-act-btn:active { transform: scale(0.96); }
+        #md-eoc .md-eoc-banner {
+            position: relative; width: 100%; aspect-ratio: 16 / 9; max-height: 360px;
+            border: var(--bw) solid var(--bd); border-radius: 14px; box-shadow: var(--sh-sm);
+            overflow: hidden; background: rgba(0,0,0,0.35);
+            display: flex; align-items: flex-end; justify-content: center;
+        }
+        #md-eoc .md-eoc-banner img {
+            position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 22%;
+            display: block; opacity: 0; transition: opacity .35s ease;
+        }
+        #md-eoc .md-eoc-banner img.is-ready { opacity: 1; }
+        #md-eoc .md-eoc-banner::after {
+            content: ""; position: absolute; inset: 0; pointer-events: none;
+            background: linear-gradient(to top,
+                rgba(var(--eoc-dr), var(--eoc-dg), var(--eoc-db), 0.98) 0%,
+                rgba(var(--eoc-r), var(--eoc-g), var(--eoc-b), 0.62) 44%,
+                rgba(var(--eoc-r), var(--eoc-g), var(--eoc-b), 0.12) 78%,
+                transparent 100%);
+        }
+        #md-eoc .md-eoc-btxt {
+            position: relative; z-index: 2; width: 100%; padding: 20px 22px 18px;
+            text-align: center; box-sizing: border-box;
+            display: flex; flex-direction: column; align-items: center; gap: 7px;
+        }
+        #md-eoc .md-eoc-btxt h2 {
+            margin: 0; font: 900 clamp(20px, 3vw, 30px)/1.14 'DM Sans', sans-serif;
+            color: #ffffff; text-wrap: balance; text-shadow: 0 2px 12px rgba(0,0,0,0.7);
+        }
+        html[data-md-mode="novels"] #md-eoc .md-eoc-btxt h2 { font-family: 'Lora', Georgia, serif; }
+        #md-eoc .md-eoc-chap-tag {
+            display: inline-flex; align-items: center; padding: 3px 11px;
+            background: rgba(14, 11, 24, 0.78); color: #ffffff;
+            border: 2px solid var(--bd); border-radius: 999px; box-shadow: var(--sh-sm);
+            font: 800 11.5px/1.3 'JetBrains Mono', monospace; letter-spacing: .04em;
+        }
+        #md-eoc .md-eoc-bar {
+            display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+            padding: 14px 16px; border-radius: 12px;
+            background: rgba(12, 10, 22, 0.64); border: var(--bw) solid var(--bd); box-shadow: var(--sh-sm);
+            backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+        }
+        #md-eoc .md-eoc-status {
+            display: flex; flex-direction: column; gap: 3px; min-width: 0; flex: 1 1 220px;
+        }
+        #md-eoc .md-eoc-status strong { font: 800 15px/1.25 'DM Sans', sans-serif; color: #ffffff; }
+        #md-eoc .md-eoc-status span { font: 600 12px/1.3 'JetBrains Mono', monospace; color: rgba(255,255,255,0.74); }
+        #md-eoc .md-eoc-nav { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+        #md-eoc .md-eoc-btn {
+            display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+            min-height: 42px; padding: 0 16px; border-radius: 9px;
+            border: var(--bw) solid var(--bd); box-shadow: var(--sh-sm);
+            text-decoration: none !important; cursor: pointer;
+            font: 800 13px/1 'DM Sans', sans-serif; text-transform: uppercase; letter-spacing: .04em;
+            background: rgba(255,255,255,0.12); color: #ffffff !important;
+            transition: transform .12s ease, box-shadow .12s ease, background-color .14s ease;
+        }
+        #md-eoc .md-eoc-btn.primary { background: var(--yellow); color: #ffffff !important; }
+        html[data-md-mode="novels"] #md-eoc .md-eoc-btn.primary { background: var(--lime); }
+        html:not([data-md-theme="dark"]) #md-eoc .md-eoc-btn.primary { color: #000000 !important; }
+        #md-eoc .md-eoc-btn:hover { transform: translate(-1px, -1px); box-shadow: 3px 3px 0 var(--bd); }
+        #md-eoc .md-eoc-btn:active { transform: scale(0.96); }
+        #md-eoc .md-eoc-comments { width: 100%; }
+        #md-eoc .md-eoc-comments:empty { display: none; }
+        #md-eoc #discuscontainer { width: 100% !important; margin: 0 !important; }
+        #md-eoc #cw-comments { border-radius: 12px !important; box-shadow: var(--sh-sm) !important; }
+
+        /* Mobile Chapter Reader Optimizations (<= 768px) */
+        @media (max-width: 768px) {
+            ${CP} img.imgholder {
+                width: 100% !important; max-width: 100vw !important;
+                border-inline: 0 !important; min-height: 100px;
+            }
+            #md-rbar {
+                grid-template-columns: auto minmax(0, 1fr) auto;
+                gap: 6px; padding: max(8px, env(safe-area-inset-top)) 10px 8px;
+            }
+            #md-rbar .md-rb-left, #md-rbar .md-rb-right { gap: 5px; }
             #md-rbar .md-rb-lbl { display: none; }
-            #md-rbar .md-rb-btn { padding: 0 9px; height: 34px; }
+            #md-rbar a.md-rb-btn, #md-rbar button.md-rb-btn {
+                width: 38px; height: 38px; padding: 0;
+            }
+            #md-rbar .md-rb-title { max-width: 100%; gap: 2px; }
             #md-rbar .md-rb-title b { font-size: 12px; }
-            #md-rbar .md-rb-chap { max-width: 130px; font-size: 10.5px; }
+            #md-rbar .md-rb-chap { max-width: 100%; font-size: 10.5px; padding: 2px 8px; }
+            #md-progress { width: 4px; right: 3px; }
+            #md-progress[data-side="left"] { left: 3px; right: auto; }
+            #md-eoc {
+                width: calc(100% - 16px); margin: 22px auto 88px; padding: 14px 12px 16px;
+                border-radius: 14px;
+            }
+            #md-eoc .md-eoc-inner { gap: 12px; }
+            #md-eoc .md-eoc-top { gap: 8px; }
+            #md-eoc .md-eoc-pill { min-height: 36px; padding: 3px 11px 3px 4px; font-size: 11px; }
+            #md-eoc .md-eoc-ava { width: 28px; height: 28px; flex-basis: 28px; }
+            #md-eoc .md-eoc-act-btn { height: 30px; padding: 0 9px; font-size: 10.5px; }
+            #md-eoc .md-eoc-banner { aspect-ratio: 4 / 3; max-height: 250px; border-radius: 12px; }
+            #md-eoc .md-eoc-btxt { padding: 14px 14px 14px; }
+            #md-eoc .md-eoc-bar { padding: 12px; flex-direction: column; align-items: stretch; gap: 10px; }
+            #md-eoc .md-eoc-nav { width: 100%; display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); }
+            #md-eoc .md-eoc-btn { min-height: 46px; width: 100%; box-sizing: border-box; }
         }
 
         /* =================================================================
@@ -5654,7 +5807,7 @@
         }
 
         for (const [start, maxH] of hits) {
-            if (!start || !start.isConnected || start.closest('#cw-comments, #md-lib-modal, #md-list-picker, #md-rbar, #md-progress, #md-loader, .md-modal-backdrop')) continue;
+            if (!start || !start.isConnected || start.closest('#cw-comments, #md-lib-modal, #md-list-picker, #md-rbar, #md-progress, #md-loader, #md-eoc, .md-modal-backdrop')) continue;
             let el = start;
             while (el.parentElement && el.parentElement !== document.body && el.parentElement.offsetHeight <= maxH) {
                 el = el.parentElement;
@@ -5670,7 +5823,7 @@
 
         // Full-width fixed overlays sitting directly under <body>
         document.querySelectorAll('body > div').forEach(div => {
-            if (div.id === 'forced-Search' || div.id === 'menu' || div.id === 'md-dock' || div.id === 'md-scrim' || div.id === 'md-bg' || div.id === 'md-toast' || div.id === 'md-lib-modal' || div.id === 'md-list-picker' || div.id === 'md-rbar' || div.id === 'md-progress' || div.id === 'md-loader' || div.classList.contains('md-modal-backdrop')) return;
+            if (div.id === 'forced-Search' || div.id === 'menu' || div.id === 'md-dock' || div.id === 'md-scrim' || div.id === 'md-bg' || div.id === 'md-toast' || div.id === 'md-lib-modal' || div.id === 'md-list-picker' || div.id === 'md-rbar' || div.id === 'md-progress' || div.id === 'md-loader' || div.id === 'md-eoc' || div.classList.contains('md-modal-backdrop')) return;
             const s = getComputedStyle(div);
             if (s.position === 'fixed' && +s.zIndex > 999 && div.offsetWidth >= innerWidth * 0.9) div.remove();
         });
@@ -8024,6 +8177,7 @@
         expand: SVG('<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>'),
         compress: SVG('<path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/>'),
         gear: SVG('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l-.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>'),
+        share: SVG('<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/>'),
     };
 
     const reader = { zoom: 1, bg: 'paper', dock: null, dl: null };
@@ -8718,6 +8872,183 @@
         }, true);
     }
 
+    function sampleCoverTint(srcUrl, el) {
+        if (!srcUrl || !el) return;
+        try {
+            const im = new Image();
+            im.crossOrigin = 'anonymous';
+            im.onload = () => {
+                try {
+                    const c = document.createElement('canvas');
+                    c.width = c.height = 24;
+                    const x = c.getContext('2d', { willReadFrequently: true });
+                    if (!x) return;
+                    x.drawImage(im, 0, 0, 24, 24);
+                    const data = x.getImageData(0, 0, 24, 24).data;
+                    let r = 0, g = 0, b = 0, wSum = 0;
+                    for (let i = 0; i < data.length; i += 4) {
+                        const pr = data[i], pg = data[i + 1], pb = data[i + 2];
+                        const max = Math.max(pr, pg, pb), min = Math.min(pr, pg, pb);
+                        const lum = (max + min) / 510;
+                        const sat = max === min ? 0 : (max - min) / (max + min > 255 ? 510 - max - min : max + min);
+                        if (lum < 0.08 || lum > 0.9) continue;
+                        const w = 0.25 + sat * 2.2;
+                        r += pr * w; g += pg * w; b += pb * w; wSum += w;
+                    }
+                    if (wSum > 0) {
+                        const avgR = Math.round(r / wSum), avgG = Math.round(g / wSum), avgB = Math.round(b / wSum);
+                        // Keep vibrant mid-dark base + deep dark floor for crisp white text contrast
+                        const cr = Math.max(38, Math.min(185, avgR));
+                        const cg = Math.max(24, Math.min(155, avgG));
+                        const cb = Math.max(32, Math.min(185, avgB));
+                        el.style.setProperty('--eoc-r', String(cr));
+                        el.style.setProperty('--eoc-g', String(cg));
+                        el.style.setProperty('--eoc-b', String(cb));
+                        el.style.setProperty('--eoc-dr', String(Math.round(cr * 0.24)));
+                        el.style.setProperty('--eoc-dg', String(Math.round(cg * 0.24)));
+                        el.style.setProperty('--eoc-db', String(Math.round(cb * 0.24)));
+                    }
+                } catch (_) { /* CORS-tainted canvas: keep crisp theme-aware fallback tint */ }
+            };
+            im.src = srcUrl;
+        } catch (_) {}
+    }
+
+    function buildEndOfChapterCard(ctx) {
+        if (!document.body || document.getElementById('md-eoc')) return;
+        const c = ctx || chapterContext();
+        const isNov = isNovelChapter();
+        const seriesUrl = c.seriesUrl || (isNov ? '/lastnvupdates.php' : '/');
+        const slug = seriesSlugFromUrl(seriesUrl) || seriesSlugFromUrl(location.pathname);
+        const seriesTitle = toTitleCase(c.series || slug.replace(/[-_]+/g, ' ') || 'Series');
+        const chapLabel = cleanChapLabel(c.label || (c.num ? 'Chapter ' + c.num : 'Current Chapter'));
+        const esc = s => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        const escA = s => esc(s).replace(/"/g, '&quot;');
+
+        const covers = getCoverCache();
+        const histHit = getHistory().find(h => h.slug === slug);
+        const novMeta = isNov ? readNovelsMeta()[slug] : null;
+        let cover = covers[slug] || (histHit && histHit.cover) || (novMeta && novMeta.cover) || '';
+
+        const wrap = document.createElement('section');
+        wrap.id = 'md-eoc';
+        wrap.setAttribute('aria-label', 'End of chapter');
+
+        const hasNext = !!c.next;
+        const statusTitle = hasNext ? `Finished ${chapLabel}` : "You've reached the latest chapter!";
+        const statusSub = hasNext ? 'Ready to jump into the next chapter?' : 'Check back soon or browse the series page.';
+        const navHtml =
+            (c.prev ? `<a class="md-eoc-btn" href="${escA(c.prev)}">${ICON.prev}<span>Previous</span></a>` : '') +
+            (hasNext
+                ? `<a class="md-eoc-btn primary" href="${escA(c.next)}"><span>Next Chapter</span>${ICON.next}</a>`
+                : `<a class="md-eoc-btn primary" href="${escA(seriesUrl)}">${ICON.list}<span>Series Page</span></a>`);
+
+        wrap.innerHTML = `
+            <div class="md-eoc-bg" aria-hidden="true"><img alt="" decoding="async"></div>
+            <div class="md-eoc-inner">
+                <div class="md-eoc-top">
+                    <a class="md-eoc-pill" href="${escA(seriesUrl)}">
+                        <span class="md-eoc-ava">${esc(seriesTitle.slice(0, 2).toUpperCase())}</span>
+                        <span>Series Page</span>
+                    </a>
+                    <div class="md-eoc-acts">
+                        <button type="button" class="md-eoc-act-btn" data-eoc="lib"></button>
+                        <button type="button" class="md-eoc-act-btn" data-eoc="share">${ICON.share}<span>Share</span></button>
+                    </div>
+                </div>
+                <div class="md-eoc-banner">
+                    <img alt="${escA(seriesTitle)}" decoding="async">
+                    <div class="md-eoc-btxt">
+                        <h2>${esc(seriesTitle)}</h2>
+                        <span class="md-eoc-chap-tag">${esc(chapLabel)}</span>
+                    </div>
+                </div>
+                <div class="md-eoc-bar">
+                    <div class="md-eoc-status">
+                        <strong>${esc(statusTitle)}</strong>
+                        <span>${esc(statusSub)}</span>
+                    </div>
+                    <div class="md-eoc-nav">${navHtml}</div>
+                </div>
+                <div class="md-eoc-comments"></div>
+            </div>`;
+
+        // Mount right before #discuscontainer (or after chapter images / novel text) and wrap live #cw-comments inside
+        const disc = $('#discuscontainer');
+        const discCenter = disc && disc.closest('center');
+        const anchor = discCenter || disc;
+        if (anchor && anchor.parentNode) {
+            anchor.parentNode.insertBefore(wrap, anchor);
+            if ($('#cw-comments', disc)) {
+                $('.md-eoc-comments', wrap).appendChild(disc);
+                if (discCenter && !discCenter.children.length) discCenter.remove();
+            }
+        } else {
+            const ntext = $('[data-md-ntext]');
+            const imgs = pageImages();
+            const tail = ntext || (imgs.length ? imgs[imgs.length - 1] : null);
+            if (tail && tail.parentNode) tail.parentNode.insertBefore(wrap, tail.nextSibling);
+            else document.body.appendChild(wrap);
+        }
+
+        // Apply cover image + dominant color tint (from cache or lazy fetch from series page)
+        const applyArt = url => {
+            if (!url) return;
+            const bgImg = $('.md-eoc-bg img', wrap);
+            const bnImg = $('.md-eoc-banner img', wrap);
+            const ava = $('.md-eoc-ava', wrap);
+            [bgImg, bnImg].forEach(im => {
+                if (!im) return;
+                im.onload = () => im.classList.add('is-ready');
+                im.src = url;
+                if (im.complete && im.naturalWidth > 0) im.classList.add('is-ready');
+            });
+            if (ava) ava.innerHTML = `<img src="${escA(url)}" alt="">`;
+            sampleCoverTint(url, wrap);
+        };
+        if (cover) {
+            applyArt(cover);
+        } else if (seriesUrl && /^https?:|^\/(manga|title|novel)\//i.test(seriesUrl)) {
+            fetch(seriesUrl, { credentials: 'same-origin' })
+                .then(r => (r.ok ? r.text() : ''))
+                .then(html => {
+                    if (!html) return;
+                    const doc = new DOMParser().parseFromString(html, 'text/html');
+                    const im = doc.querySelector('#manga-info-container img, #manga-page img');
+                    const og = doc.querySelector('meta[property="og:image"]');
+                    const found = (im && (im.getAttribute('data-src') || im.getAttribute('src'))) || (og && og.content) || '';
+                    if (found && !found.startsWith('data:')) {
+                        cover = found;
+                        if (slug) saveCover(slug, found);
+                        applyArt(found);
+                    }
+                }).catch(() => {});
+        }
+
+        // Library toggle & Share copy button
+        const libBtn = $('[data-eoc="lib"]', wrap);
+        const syncLib = () => {
+            const saved = isInAnyList(slug);
+            libBtn.classList.toggle('is-saved', saved);
+            libBtn.innerHTML = (saved ? ICON.bookmarkFill : ICON.bookmark) + `<span>${saved ? 'In Library' : 'Save'}</span>`;
+        };
+        syncLib();
+        libBtn.addEventListener('click', () => {
+            openListPicker({ slug, title: seriesTitle, url: seriesUrl, cover }, syncLib);
+        });
+        $('[data-eoc="share"]', wrap).addEventListener('click', async () => {
+            try {
+                if (navigator.share) { await navigator.share({ title: `${seriesTitle} — ${chapLabel}`, url: location.href }); return; }
+            } catch (_) {}
+            try {
+                await navigator.clipboard.writeText(location.href);
+                toast('Chapter link copied!');
+            } catch (_) {
+                toast('Copy failed — use address bar');
+            }
+        });
+    }
+
     function setupReader() {
         purgeDiscord();
         const ctx = chapterContext();
@@ -8730,6 +9061,7 @@
         buildReaderBar(ctx);
         buildDock(ctx);
         setupProgressRail();
+        buildEndOfChapterCard(ctx);
         saveContinueReading();
     }
 
@@ -8944,6 +9276,7 @@
         buildNovelPanel();
         buildReaderBar(ctx);
         setupProgressRail();
+        buildEndOfChapterCard(ctx);
         const d = nr.dock = document.createElement('div');
         d.id = 'md-dock';
         const btn = (act, icon, title, label) => `<button type="button" data-act="${act}" title="${title}" aria-label="${title}">${icon}${label ? `<span class="md-lbl">${label}</span>` : ''}</button>`;
@@ -9140,7 +9473,7 @@
      *  dock hidden until you tap the page; header hides while reading down
      * ==================================================================== */
     const TAP_IGNORE = 'a, button, input, select, textarea, label, summary, details, dialog, iframe, [role="button"], ' +
-        '#md-dock, #md-rbar, #md-progress, #md-loader, .md-modal-backdrop, #md-np, #md-mode, #md-toast, #md-lock, #md-scrim, #md-bg, #menu, #forced-Search, ' +
+        '#md-dock, #md-rbar, #md-progress, #md-loader, #md-eoc, .md-modal-backdrop, #md-np, #md-mode, #md-toast, #md-lock, #md-scrim, #md-bg, #menu, #forced-Search, ' +
         '#cw-comments, #comments-section, nav, header';
 
     function headerAutoHide() {
@@ -9371,7 +9704,7 @@
             purgeMembershipPopup();
         }
         // ignore our own widgets (progress text updates etc.) so they don't re-trigger a full pass
-        if (muts.every(m => { const el = m.target.nodeType === 1 ? m.target : m.target.parentElement; return el && el.closest('#md-hero, #md-continue-reading, #md-dock, #md-rbar, #md-progress, #md-loader, #md-toast, #md-scrim, #md-sel-bar, #md-novel-ov, #md-nov-nav, .md-modal-backdrop'); })) return;
+        if (muts.every(m => { const el = m.target.nodeType === 1 ? m.target : m.target.parentElement; return el && el.closest('#md-hero, #md-continue-reading, #md-dock, #md-rbar, #md-progress, #md-loader, #md-eoc, #md-toast, #md-scrim, #md-sel-bar, #md-novel-ov, #md-nov-nav, .md-modal-backdrop'); })) return;
         schedule();
     }).observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
 })();

@@ -197,5 +197,3 @@ const readingImport = (() => {
 
     return { preview, merge, hostMatches, sites };
 })();
-
-'use strict';
