@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         DemonicScans Neobrutalism + De-bloat
 // @namespace    https://github.com/17Arigato-jwd/neobrutal-scans
-// @version      2026-12-06.12
+// @version      2026-12-06.13
 // @description  Neobrutalist skin for DemonicScans (comic + novel sides): removes ads/popups/account UI/community links, comic<->novel switch, novel reader formatting, adds reader tools (zoom, background, .cbz download) and multi-chapter select + zip download.
 // @author       17Arigato-jwd
 // @homepageURL  https://github.com/17Arigato-jwd/neobrutal-scans
@@ -4720,24 +4720,24 @@
         }
         /* Bottom edge of a loaded page right ABOVE a loading/queued page softly blurs into the seam */
         ${CP} .md-pg-wrap[data-md-state="loaded"]::after {
-            bottom: 0; height: 68px;
-            background: linear-gradient(to bottom, transparent 0%, rgba(16, 13, 28, 0.22) 100%);
-            backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
-            -webkit-mask-image: linear-gradient(to bottom, transparent 0%, rgba(0, 0, 0, 0.45) 55%, #000 100%);
-            mask-image: linear-gradient(to bottom, transparent 0%, rgba(0, 0, 0, 0.45) 55%, #000 100%);
+            bottom: 0; height: 112px;
+            background: linear-gradient(to bottom, transparent 0%, rgba(16, 13, 28, 0.26) 100%);
+            backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+            -webkit-mask-image: linear-gradient(to bottom, transparent 0%, rgba(0, 0, 0, 0.18) 32%, rgba(0, 0, 0, 0.72) 72%, #000 100%);
+            mask-image: linear-gradient(to bottom, transparent 0%, rgba(0, 0, 0, 0.18) 32%, rgba(0, 0, 0, 0.72) 72%, #000 100%);
         }
-        ${CP} .md-pg-wrap[data-md-state="loaded"]:has(+ .md-pg-wrap:is([data-md-state="loading"], [data-md-state="queued"]))::after {
+        ${CP} .md-pg-wrap[data-md-state="loaded"][data-md-bleed-bottom]::after {
             opacity: 1;
         }
         /* Top edge of a loaded page right BELOW a loading/queued page softly blurs out from the seam */
         ${CP} .md-pg-wrap[data-md-state="loaded"]::before {
-            top: 0; height: 68px;
-            background: linear-gradient(to top, transparent 0%, rgba(16, 13, 28, 0.22) 100%);
-            backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
-            -webkit-mask-image: linear-gradient(to top, transparent 0%, rgba(0, 0, 0, 0.45) 55%, #000 100%);
-            mask-image: linear-gradient(to top, transparent 0%, rgba(0, 0, 0, 0.45) 55%, #000 100%);
+            top: 0; height: 112px;
+            background: linear-gradient(to top, transparent 0%, rgba(16, 13, 28, 0.26) 100%);
+            backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+            -webkit-mask-image: linear-gradient(to top, transparent 0%, rgba(0, 0, 0, 0.18) 32%, rgba(0, 0, 0, 0.72) 72%, #000 100%);
+            mask-image: linear-gradient(to top, transparent 0%, rgba(0, 0, 0, 0.18) 32%, rgba(0, 0, 0, 0.72) 72%, #000 100%);
         }
-        ${CP} .md-pg-wrap:is([data-md-state="loading"], [data-md-state="queued"]) + .md-pg-wrap[data-md-state="loaded"]::before {
+        ${CP} .md-pg-wrap[data-md-state="loaded"][data-md-bleed-top]::before {
             opacity: 1;
         }
         ${CP} .md-pg-spin {
@@ -9013,10 +9013,22 @@
     }
 
     const pageLoader = {
+        items: [],
         queue: [],
         active: 0,
         io: null,
         limit() { const v = getPageBatch(); return v === 0 ? Infinity : v; },
+        syncBleed() {
+            const list = this.items;
+            const busy = el => { const s = el && el.dataset.mdState; return s === 'loading' || s === 'queued'; };
+            for (let i = 0; i < list.length; i++) {
+                const w = list[i].wrap;
+                if (!w || !w.isConnected) continue;
+                const isLoaded = w.dataset.mdState === 'loaded';
+                w.toggleAttribute('data-md-bleed-top', isLoaded && i > 0 && busy(list[i - 1].wrap));
+                w.toggleAttribute('data-md-bleed-bottom', isLoaded && i + 1 < list.length && busy(list[i + 1].wrap));
+            }
+        },
         pump() {
             const lim = this.limit();
             while (this.active < lim && this.queue.length) {
@@ -9024,6 +9036,7 @@
                 if (!item || !item.img.isConnected || item.wrap.dataset.mdState === 'loaded') continue;
                 this.start(item);
             }
+            this.syncBleed();
         },
         start(item) {
             const { img, wrap } = item;
@@ -9031,6 +9044,7 @@
             item.started = true;
             this.active++;
             wrap.dataset.mdState = 'loading';
+            this.syncBleed();
             let done = false;
             const finish = ok => {
                 if (done) return;
@@ -9043,6 +9057,7 @@
                         if (num) num.textContent = `Page ${item.idx + 1} · Tap to retry`;
                     }
                     this.active = Math.max(0, this.active - 1);
+                    this.syncBleed();
                     this.pump();
                 };
                 if (ok && typeof img.decode === 'function') img.decode().then(finalize, finalize);
@@ -9106,6 +9121,7 @@
 
             const item = { img, wrap, idx, started: false };
             wrap.__mdPgItem = item;
+            pageLoader.items.push(item);
             spin.addEventListener('click', () => {
                 if (wrap.dataset.mdState !== 'error') return;
                 const num = $('.md-pg-num', wrap);
@@ -9118,6 +9134,7 @@
 
             if (img.complete && img.naturalWidth > 0) {
                 wrap.dataset.mdState = 'loaded';
+                item.started = true;
                 return;
             }
             if (batch !== 0) {
