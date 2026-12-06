@@ -746,6 +746,36 @@ test('demonicscans.user.js implements literary novel overview synthesis #md-nove
     assert(demonicCode.includes('isNovelChapter'), 'Missing isNovelChapter in demonicscans');
 });
 
+// 13. DemonicScans End-of-Chapter Stage, Sequential Loader & Bookmarks
+console.log('\n\x1b[36m[Group 13: DemonicScans End-of-Chapter Stage, Sequential Loader & Bookmarks]\x1b[0m');
+test('demonicscans.user.js implements end-of-chapter atmospheric stage #md-eoc and overview cover tinting', () => {
+    assert(demonicCode.includes('#md-eoc'), 'Missing #md-eoc styling in demonicscans');
+    assert(demonicCode.includes('function sampleCoverTint'), 'Missing sampleCoverTint helper in demonicscans');
+    assert(demonicCode.includes('function buildEndOfChapterCard'), 'Missing buildEndOfChapterCard in demonicscans');
+    assert(demonicCode.includes('data-md-ov-tint'), 'Missing data-md-ov-tint overview cover backdrop in demonicscans');
+    assert(demonicCode.includes('data-md-empty'), 'Missing data-md-empty empty comment suppression in demonicscans');
+});
+
+test('demonicscans.user.js implements sequential page loader, radial progress pie, and edge-bleed', () => {
+    assert(demonicCode.includes('PAGE_BATCH_STOPS'), 'Missing PAGE_BATCH_STOPS in demonicscans');
+    assert(demonicCode.includes('const pageLoader ='), 'Missing pageLoader in demonicscans');
+    assert(demonicCode.includes('function setupSequentialPages'), 'Missing setupSequentialPages in demonicscans');
+    assert(demonicCode.includes('.md-pg-pie'), 'Missing .md-pg-pie radial progress indicator in demonicscans');
+    assert(demonicCode.includes('.md-pg-band'), 'Missing .md-pg-band edge blur band styling in demonicscans');
+});
+
+test('demonicscans.user.js supports video chapter media alongside images', () => {
+    assert(demonicCode.includes('video.imgholder'), 'Missing video.imgholder CSS rule in demonicscans');
+    assert(demonicCode.includes('function extractMediaUrl'), 'Missing extractMediaUrl helper in demonicscans');
+});
+
+test('demonicscans.user.js implements chapter bookmarks with semantic matching and starred comments', () => {
+    assert(demonicCode.includes("const CHAP_BM_KEY = 'md-chap-bookmarks'"), 'Missing CHAP_BM_KEY in demonicscans');
+    assert(demonicCode.includes("const STAR_CM_KEY = 'md-starred-comments'"), 'Missing STAR_CM_KEY in demonicscans');
+    assert(demonicCode.includes('function chapSemanticKey'), 'Missing chapSemanticKey in demonicscans');
+    assert(demonicCode.includes('function findChapterBookmarkKey'), 'Missing findChapterBookmarkKey in demonicscans');
+});
+
 // Summary
 console.log('\n----------------------------------------');
 if (failed === 0) {

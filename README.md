@@ -104,7 +104,10 @@ Your userscript manager will automatically detect the script and prompt you to c
 - **Advanced Search Overlay Cards**: Bottom-to-mid black gradient overlays between text and cover art for enhanced readability.
 - **Full Title Restoration**: Un-truncates all titles on `translationlist.php` and eliminates redundant headers.
 - **Novel Reader Formatting**: Clean typography, readable paragraph spacing, and `.epub` novel export.
-- **Portable Backup & Tachiyomi Export**: Export and restore reading records as both JSON and compressed binary Mihon/Tachiyomi `.tachibk` archives with gzip protobuf encoding.
+- **Portable Backup & Tachiyomi Export**: Export and restore reading records as both JSON and compressed binary Mihon/Tachiyomi `.tachibk` archives with gzip protobuf encoding, plus JSON persistence for bookmarked chapters and starred comments.
+- **End-of-Chapter Atmospheric Stage & Series Backdrop**: Cover-sampled ambient glow card (`#md-eoc`) framing next/prev chapter navigation and comments (with settings toggle), paired with dynamic cover-color backdrop gradients on series overview pages.
+- **Sequential Page Loader & Video Chapter Support**: Configurable concurrency batch loader (`1`, `2`, `3`, `5`, `10`, or `All`), native progressive previews with radial progress indicators, mirror fallback retries, micro-graduated neighbor edge-bleed transitions, and inline `.mp4`/`.webm` chapter media playback and archiving.
+- **Chapter Bookmarks & Starred Comments**: Save chapter bookmarks from the reader top bar, chapter switcher, or series list (`md-chap-bookmarks`) with semantic slug/chapter matching and gold borders, star favorite comments (`md-starred-comments`), browse both inside the Library modal, and include them in JSON backups.
 
 ---
 
@@ -250,6 +253,9 @@ Development progress and planned milestones are tracked independently for each d
 - [x] **Literary Editorial Novel Overhaul**: Synthesized novel overview page, midnight/parchment palettes, chapter list sorting, and clean reader formatting.
 - [x] **Synchronized Reader Top Bar & Progress Rail**: `#md-rbar` navigation bar with live chapter details, comments toggle, and clamped `#md-progress` rail replacing native scrollbars.
 - [x] **Tachiyomi / Mihon Backup Export**: Local generation of binary `.tachibk` archives with gzip protobuf encoding and bidirectional library sync.
+- [x] **End-of-Chapter Atmospheric Stage**: Cover-tinted completion card (`#md-eoc`), overview cover-color ambient backdrops, and dynamic hiding of empty comment containers.
+- [x] **Sequential Page Loader & Edge-Bleed Transitions**: Configurable page batch loading with radial progress indicators, mirror fallback retries, and inline video chapter support.
+- [x] **Chapter Bookmarks & Starred Comments**: Per-chapter bookmarking with semantic matching, comment starring, dedicated library modal tabs, and JSON backup portability.
 - [x] **Competitive Leaderboard Podium**: Elevated Gold/Silver/Bronze podium ranking display on `/leaderboard.php`.
 - [x] **Poster Search Card Styling**: Mid-to-bottom dark gradient overlays between cover artwork and metadata typography.
 - [x] **Smart Comments & Media Support**: Automatic "Top" tab sorting, low-effort comment filtering, and preservation of GIF reactions.

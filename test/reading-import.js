@@ -301,3 +301,39 @@ test('exports Demonic Scans and MangaRead library and history into a compressed 
     assert.equal(decoded.manga[0].url, '/manga/example-series');
     assert.equal(decoded.categories[0].name, 'Currently Reading');
 });
+
+test('roundtrips Demonic Scans chapter bookmarks and starred comments via JSON backups', async () => {
+    const storage = new Map([
+        ['md-chap-bookmarks', JSON.stringify({
+            '/title/example-series/chapter/5': {
+                key: '/title/example-series/chapter/5',
+                url: 'https://demonicscans.org/title/example-series/chapter/5',
+                seriesSlug: 'example-series',
+                seriesTitle: 'Example Title',
+                seriesUrl: 'https://demonicscans.org/manga/example-series',
+                chapLabel: 'Chapter 5',
+                savedAt: 1700000500000,
+            },
+        })],
+        ['md-starred-comments', JSON.stringify({
+            '/title/example-series/chapter/5': {
+                c42: { id: 'c42', author: 'Reader', text: 'Great chapter', starredAt: 1700000600000 },
+            },
+        })],
+    ]);
+    const get = key => storage.get(key) ?? null;
+    const collected = nativeReadingImport.collect('demonicscans', 'https://demonicscans.org', get);
+    assert.equal(collected[0]?.chapters[0]?.bookmark, true);
+
+    const backupFile = readingBackup.create('demonicscans', [], 'https://demonicscans.org', get);
+    const parsedPreview = await readingBackup.read(backupFile, 'demonicscans', 'https://demonicscans.org', []);
+    assert.equal(parsedPreview.chapterBookmarks['/title/example-series/chapter/5'].chapLabel, 'Chapter 5');
+    assert.equal(parsedPreview.starredComments['/title/example-series/chapter/5'].c42.text, 'Great chapter');
+
+    const dest = new Map();
+    const changes = nativeReadingImport.updates('demonicscans', parsedPreview.entries, 'https://demonicscans.org',
+        key => dest.get(key) ?? null,
+        { chapterBookmarks: parsedPreview.chapterBookmarks, starredComments: parsedPreview.starredComments });
+    assert.equal(changes.get('md-chap-bookmarks')['/title/example-series/chapter/5'].seriesSlug, 'example-series');
+    assert.equal(changes.get('md-starred-comments')['/title/example-series/chapter/5'].c42.author, 'Reader');
+});
