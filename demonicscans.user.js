@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         DemonicScans Neobrutalism + De-bloat
 // @namespace    https://github.com/17Arigato-jwd/neobrutal-scans
-// @version      2026-12-06.17
+// @version      2026-12-06.18
 // @description  Neobrutalist skin for DemonicScans (comic + novel sides): removes ads/popups/account UI/community links, comic<->novel switch, novel reader formatting, adds reader tools (zoom, background, .cbz download) and multi-chapter select + zip download.
 // @author       17Arigato-jwd
 // @homepageURL  https://github.com/17Arigato-jwd/neobrutal-scans
@@ -4681,11 +4681,12 @@
         html[data-md-page="chapter"][data-md-stretch="1"] :is(video.imgholder, .main-width video) {
             width: 100vw !important; max-width: 100vw !important; border-inline: 0 !important;
         }
+        ${CP} .md-pg-host { position: relative !important; }
         ${CP} .md-pg-wrap {
             position: relative !important; display: block !important; margin: 0 auto !important;
             width: min(100%, calc(var(--md-base) * var(--md-zoom))) !important; max-width: 100% !important;
             background: transparent; border-inline: var(--bw) solid var(--rail);
-            overflow: hidden; box-sizing: border-box;
+            overflow: visible; box-sizing: border-box;
         }
         ${CP} .md-pg-wrap[data-md-state="queued"],
         ${CP} .md-pg-wrap[data-md-state="loading"],
@@ -4695,14 +4696,14 @@
         }
         ${CP} .md-pg-wrap[data-md-state="queued"]::before,
         ${CP} .md-pg-wrap[data-md-state="loading"]::before {
-            content: ""; position: absolute; inset: 0; z-index: 0; pointer-events: none;
+            content: ""; position: absolute; inset: 0; pointer-events: none;
             background: linear-gradient(110deg, transparent 25%, rgba(255, 255, 255, 0.035) 50%, transparent 75%);
             background-size: 220% 100%;
             animation: mdPgShim 1.8s ease-in-out infinite;
         }
         @keyframes mdPgShim { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
         ${CP} .md-pg-wrap > img.imgholder {
-            position: relative; z-index: 1;
+            display: block !important;
             width: 100% !important; max-width: 100% !important; margin: 0 !important;
             border-inline: 0 !important; min-height: 0 !important; background: transparent !important;
             transform: none !important; filter: none !important;
@@ -4713,61 +4714,35 @@
         ${CP} .md-pg-wrap[data-md-state="error"] > img.imgholder { opacity: 0; }
         ${CP} .md-pg-wrap[data-md-state="loading"] > img.imgholder,
         ${CP} .md-pg-wrap[data-md-state="loaded"] > img.imgholder { opacity: 1; }
-        /* Base veil on loading pages (~8px center blur; edges ramp to ~20px via .md-pg-bleed -> 20-8-20) */
-        ${CP} .md-pg-veil {
-            position: absolute; inset: 0; z-index: 2; pointer-events: none;
-            backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
-            opacity: 0; transition: opacity .48s cubic-bezier(.22, 1, .36, 1);
+        /* Shared cross-page blur band: spans across page seams in one backdrop pass so adjacent pages truly morph/bleed */
+        ${CP} .md-pg-band {
+            position: absolute; z-index: 2; pointer-events: none;
+            backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+            -webkit-mask-image: linear-gradient(to bottom,
+                transparent 0px,
+                rgba(0, 0, 0, 0.25) calc(var(--bt, 56px) * 0.35),
+                rgba(0, 0, 0, 0.78) calc(var(--bt, 56px) * 0.72),
+                #000 var(--bt, 56px),
+                #000 calc(100% - var(--bb, 56px)),
+                rgba(0, 0, 0, 0.78) calc(100% - var(--bb, 56px) * 0.72),
+                rgba(0, 0, 0, 0.25) calc(100% - var(--bb, 56px) * 0.35),
+                transparent 100%);
+            mask-image: linear-gradient(to bottom,
+                transparent 0px,
+                rgba(0, 0, 0, 0.25) calc(var(--bt, 56px) * 0.35),
+                rgba(0, 0, 0, 0.78) calc(var(--bt, 56px) * 0.72),
+                #000 var(--bt, 56px),
+                #000 calc(100% - var(--bb, 56px)),
+                rgba(0, 0, 0, 0.78) calc(100% - var(--bb, 56px) * 0.72),
+                rgba(0, 0, 0, 0.25) calc(100% - var(--bb, 56px) * 0.35),
+                transparent 100%);
+            opacity: 0;
+            transition: opacity .45s cubic-bezier(.22, 1, .36, 1);
+            will-change: opacity;
         }
-        ${CP} .md-pg-wrap[data-md-state="loading"] > .md-pg-veil { opacity: 1; }
-        /* Micro-graduated edge blur ramps: 0->20 (bottom of loaded), 20->0 (top of loaded), 20->8->20 (loading) */
-        ${CP} .md-pg-bleed {
-            position: absolute; left: 0; right: 0; height: 56px; z-index: 2; pointer-events: none;
-            opacity: 0; transition: opacity .48s cubic-bezier(.22, 1, .36, 1);
-        }
-        ${CP} .md-pg-bleed.top { top: 0; }
-        ${CP} .md-pg-bleed.bot { bottom: 0; }
-        ${CP} .md-pg-bleed i {
-            position: absolute; left: 0; right: 0; display: block; pointer-events: none;
-        }
-        /* Loaded neighbor ramps 0 -> ~20px at seam */
-        ${CP} .md-pg-bleed.top i:nth-child(1) { top: 0; height: 8px;  backdrop-filter: blur(3.6px); -webkit-backdrop-filter: blur(3.6px); }
-        ${CP} .md-pg-bleed.top i:nth-child(2) { top: 0; height: 15px; backdrop-filter: blur(3.4px); -webkit-backdrop-filter: blur(3.4px); }
-        ${CP} .md-pg-bleed.top i:nth-child(3) { top: 0; height: 22px; backdrop-filter: blur(3.2px); -webkit-backdrop-filter: blur(3.2px); }
-        ${CP} .md-pg-bleed.top i:nth-child(4) { top: 0; height: 30px; backdrop-filter: blur(3.0px); -webkit-backdrop-filter: blur(3.0px); }
-        ${CP} .md-pg-bleed.top i:nth-child(5) { top: 0; height: 38px; backdrop-filter: blur(2.6px); -webkit-backdrop-filter: blur(2.6px); }
-        ${CP} .md-pg-bleed.top i:nth-child(6) { top: 0; height: 47px; backdrop-filter: blur(2.2px); -webkit-backdrop-filter: blur(2.2px); }
-        ${CP} .md-pg-bleed.top i:nth-child(7) { top: 0; height: 56px; backdrop-filter: blur(1.6px); -webkit-backdrop-filter: blur(1.6px); }
-        ${CP} .md-pg-bleed.bot i:nth-child(1) { bottom: 0; height: 8px;  backdrop-filter: blur(3.6px); -webkit-backdrop-filter: blur(3.6px); }
-        ${CP} .md-pg-bleed.bot i:nth-child(2) { bottom: 0; height: 15px; backdrop-filter: blur(3.4px); -webkit-backdrop-filter: blur(3.4px); }
-        ${CP} .md-pg-bleed.bot i:nth-child(3) { bottom: 0; height: 22px; backdrop-filter: blur(3.2px); -webkit-backdrop-filter: blur(3.2px); }
-        ${CP} .md-pg-bleed.bot i:nth-child(4) { bottom: 0; height: 30px; backdrop-filter: blur(3.0px); -webkit-backdrop-filter: blur(3.0px); }
-        ${CP} .md-pg-bleed.bot i:nth-child(5) { bottom: 0; height: 38px; backdrop-filter: blur(2.6px); -webkit-backdrop-filter: blur(2.6px); }
-        ${CP} .md-pg-bleed.bot i:nth-child(6) { bottom: 0; height: 47px; backdrop-filter: blur(2.2px); -webkit-backdrop-filter: blur(2.2px); }
-        ${CP} .md-pg-bleed.bot i:nth-child(7) { bottom: 0; height: 56px; backdrop-filter: blur(1.6px); -webkit-backdrop-filter: blur(1.6px); }
-        /* Loading page already has 8px base veil, so its edges add ~12px (20 -> 8 -> 20) */
-        ${CP} .md-pg-wrap[data-md-state="loading"] > .md-pg-bleed i:nth-child(1) { backdrop-filter: blur(2.2px); -webkit-backdrop-filter: blur(2.2px); }
-        ${CP} .md-pg-wrap[data-md-state="loading"] > .md-pg-bleed i:nth-child(2) { backdrop-filter: blur(2.0px); -webkit-backdrop-filter: blur(2.0px); }
-        ${CP} .md-pg-wrap[data-md-state="loading"] > .md-pg-bleed i:nth-child(3) { backdrop-filter: blur(1.8px); -webkit-backdrop-filter: blur(1.8px); }
-        ${CP} .md-pg-wrap[data-md-state="loading"] > .md-pg-bleed i:nth-child(4) { backdrop-filter: blur(1.6px); -webkit-backdrop-filter: blur(1.6px); }
-        ${CP} .md-pg-wrap[data-md-state="loading"] > .md-pg-bleed i:nth-child(5) { backdrop-filter: blur(1.4px); -webkit-backdrop-filter: blur(1.4px); }
-        ${CP} .md-pg-wrap[data-md-state="loading"] > .md-pg-bleed i:nth-child(6) { backdrop-filter: blur(1.2px); -webkit-backdrop-filter: blur(1.2px); }
-        ${CP} .md-pg-wrap[data-md-state="loading"] > .md-pg-bleed i:nth-child(7) { backdrop-filter: blur(0.8px); -webkit-backdrop-filter: blur(0.8px); }
-        ${CP} .md-pg-wrap[data-md-state="loading"] > .md-pg-bleed.top,
-        ${CP} .md-pg-wrap[data-md-state="loading"] > .md-pg-bleed.bot { opacity: 1; }
-        /* Soft fade into unified placeholder color ONLY when adjacent slot has no pixels yet */
-        ${CP} .md-pg-wrap[data-md-bleed-top-empty] > .md-pg-bleed.top {
-            background: linear-gradient(to bottom, var(--page-bg, #0e0c18) 0%, transparent 100%);
-        }
-        ${CP} .md-pg-wrap[data-md-bleed-bottom-empty] > .md-pg-bleed.bot {
-            background: linear-gradient(to top, var(--page-bg, #0e0c18) 0%, transparent 100%);
-        }
-        ${CP} .md-pg-wrap[data-md-state="loaded"][data-md-bleed-top] > .md-pg-bleed.top,
-        ${CP} .md-pg-wrap[data-md-state="loaded"][data-md-bleed-bottom] > .md-pg-bleed.bot {
-            opacity: 1;
-        }
+        ${CP} .md-pg-band.is-on { opacity: 1; }
         ${CP} .md-pg-spin {
-            position: absolute; inset: 0; z-index: 3; pointer-events: none;
+            position: absolute; inset: 0; z-index: 4; pointer-events: none;
             display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 9px;
             opacity: 1; transform: scale(1);
             transition: opacity .4s ease, transform .4s ease;
@@ -8527,6 +8502,7 @@
         store.set('zoom', reader.zoom);
         const lbl = $('#md-dock .md-zoom');
         if (lbl) lbl.textContent = Math.round(reader.zoom * 100) + '%';
+        if (pageLoader.host) pageLoader.syncBleed();
     }
     function stepZoom(dir) {
         const steps = CONFIG.reader.zoomSteps;
@@ -9060,21 +9036,61 @@
         queue: [],
         active: 0,
         io: null,
+        ro: null,
+        host: null,
+        bands: [],
+        rafId: 0,
         limit() { const v = getPageBatch(); return v === 0 ? Infinity : v; },
         syncBleed() {
+            if (this.rafId) return;
+            this.rafId = requestAnimationFrame(() => {
+                this.rafId = 0;
+                this._paintBands();
+            });
+        },
+        _paintBands() {
             const list = this.items;
+            const host = this.host;
+            if (!host || !host.isConnected) return;
             const busy = it => { const s = it && it.wrap && it.wrap.dataset.mdState; return s === 'loading' || s === 'queued'; };
-            const empty = it => busy(it) && (!it.img || !it.img.naturalWidth);
-            for (let i = 0; i < list.length; i++) {
-                const w = list[i].wrap;
-                if (!w || !w.isConnected) continue;
-                const isLoaded = w.dataset.mdState === 'loaded';
-                const prev = i > 0 ? list[i - 1] : null;
-                const next = i + 1 < list.length ? list[i + 1] : null;
-                w.toggleAttribute('data-md-bleed-top', isLoaded && busy(prev));
-                w.toggleAttribute('data-md-bleed-bottom', isLoaded && busy(next));
-                w.toggleAttribute('data-md-bleed-top-empty', isLoaded && empty(prev));
-                w.toggleAttribute('data-md-bleed-bottom-empty', isLoaded && empty(next));
+            const ranges = [];
+            let i = 0;
+            while (i < list.length) {
+                if (!busy(list[i]) || !list[i].wrap.isConnected) { i++; continue; }
+                const start = i;
+                while (i + 1 < list.length && busy(list[i + 1]) && list[i + 1].wrap.isConnected) i++;
+                ranges.push([start, i]);
+                i++;
+            }
+            const hr = host.getBoundingClientRect();
+            for (let r = 0; r < ranges.length; r++) {
+                const [s, e] = ranges[r];
+                const fr = list[s].wrap.getBoundingClientRect();
+                const lr = list[e].wrap.getBoundingClientRect();
+                if (!fr.width || !lr.height) continue;
+                let band = this.bands[r];
+                if (!band) {
+                    band = document.createElement('div');
+                    band.className = 'md-pg-band';
+                    band.setAttribute('aria-hidden', 'true');
+                    host.appendChild(band);
+                    this.bands[r] = band;
+                }
+                const bt = s > 0 ? 56 : 0;
+                const bb = e < list.length - 1 ? 56 : 0;
+                const top = (fr.top - hr.top) - bt;
+                const height = (lr.bottom - fr.top) + bt + bb;
+                const left = fr.left - hr.left;
+                band.style.top = top + 'px';
+                band.style.left = left + 'px';
+                band.style.width = fr.width + 'px';
+                band.style.height = height + 'px';
+                band.style.setProperty('--bt', bt + 'px');
+                band.style.setProperty('--bb', bb + 'px');
+                band.classList.add('is-on');
+            }
+            for (let r = ranges.length; r < this.bands.length; r++) {
+                if (this.bands[r]) this.bands[r].classList.remove('is-on');
             }
         },
         pump() {
@@ -9218,21 +9234,19 @@
             spin.setAttribute('aria-hidden', 'true');
             spin.innerHTML = `<span class="md-pg-ring-bg"><span class="md-pg-pie"></span><span class="md-pg-ring"></span></span><span class="md-pg-num">Page ${idx + 1} / ${total}</span>`;
 
-            const bTop = document.createElement('div');
-            bTop.className = 'md-pg-bleed top'; bTop.setAttribute('aria-hidden', 'true');
-            bTop.innerHTML = '<i></i><i></i><i></i><i></i><i></i><i></i><i></i>';
-            const bBot = document.createElement('div');
-            bBot.className = 'md-pg-bleed bot'; bBot.setAttribute('aria-hidden', 'true');
-            bBot.innerHTML = '<i></i><i></i><i></i><i></i><i></i><i></i><i></i>';
-
-            const veil = document.createElement('div');
-            veil.className = 'md-pg-veil'; veil.setAttribute('aria-hidden', 'true');
-
-            if (img.parentNode) img.parentNode.insertBefore(wrap, img);
+            if (img.parentNode) {
+                if (!pageLoader.host) {
+                    pageLoader.host = img.parentNode;
+                    pageLoader.host.classList.add('md-pg-host');
+                    if (typeof ResizeObserver !== 'undefined' && !pageLoader.ro) {
+                        pageLoader.ro = new ResizeObserver(() => pageLoader.syncBleed());
+                        pageLoader.ro.observe(pageLoader.host);
+                    }
+                    addEventListener('resize', () => pageLoader.syncBleed(), { passive: true });
+                }
+                img.parentNode.insertBefore(wrap, img);
+            }
             wrap.appendChild(img);
-            wrap.appendChild(veil);
-            wrap.appendChild(bTop);
-            wrap.appendChild(bBot);
             wrap.appendChild(spin);
 
             const item = { img, wrap, idx, started: false };
@@ -10404,7 +10418,7 @@
             purgeMembershipPopup();
         }
         // ignore our own widgets (progress text updates etc.) so they don't re-trigger a full pass
-        if (muts.every(m => { const el = m.target.nodeType === 1 ? m.target : m.target.parentElement; return el && el.closest('#md-hero, #md-continue-reading, #md-dock, #md-rbar, #md-progress, #md-loader, #md-eoc, #md-toast, #md-scrim, #md-sel-bar, #md-novel-ov, #md-nov-nav, .md-modal-backdrop, .md-pg-wrap'); })) return;
+        if (muts.every(m => { const el = m.target.nodeType === 1 ? m.target : m.target.parentElement; return el && el.closest('#md-hero, #md-continue-reading, #md-dock, #md-rbar, #md-progress, #md-loader, #md-eoc, #md-toast, #md-scrim, #md-sel-bar, #md-novel-ov, #md-nov-nav, .md-modal-backdrop, .md-pg-wrap, .md-pg-band'); })) return;
         schedule();
     }).observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
 })();
