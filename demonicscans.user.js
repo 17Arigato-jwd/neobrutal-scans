@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         DemonicScans Neobrutalism + De-bloat
 // @namespace    https://github.com/17Arigato-jwd/neobrutal-scans
-// @version      2026-12-06.4
+// @version      2026-12-06.5
 // @description  Neobrutalist skin for DemonicScans (comic + novel sides): removes ads/popups/account UI/community links, comic<->novel switch, novel reader formatting, adds reader tools (zoom, background, .cbz download) and multi-chapter select + zip download.
 // @author       17Arigato-jwd
 // @homepageURL  https://github.com/17Arigato-jwd/neobrutal-scans
@@ -4953,7 +4953,7 @@
             --eoc-r: 112; --eoc-g: 52; --eoc-b: 168;
             position: relative !important; overflow: hidden !important;
             width: min(var(--col-r), calc(100% - 24px), 960px) !important;
-            margin: 36px auto 92px !important; padding: 22px 22px 24px !important; box-sizing: border-box !important;
+            margin: 36px auto 92px !important; padding: 0 !important; box-sizing: border-box !important;
             background: #120c21 !important;
             color: #ffffff;
             border: var(--bw) solid var(--bd) !important; border-radius: 16px !important; box-shadow: var(--sh) !important;
@@ -4984,31 +4984,36 @@
             transition: background .45s ease;
         }
         #md-eoc .md-eoc-inner {
-            position: relative; z-index: 1; display: flex; flex-direction: column; gap: 16px;
+            position: relative !important; z-index: 1; display: flex !important; flex-direction: column !important; gap: 16px !important;
+            padding: 22px 22px 24px !important; margin: 0 !important; top: auto !important; transform: none !important;
+            box-sizing: border-box !important;
         }
         #md-eoc .md-eoc-top {
-            display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+            display: flex !important; flex-wrap: wrap !important; align-items: center !important; justify-content: space-between !important;
+            gap: 10px !important; margin: 0 !important; padding: 0 !important; top: auto !important; transform: none !important;
         }
         #md-eoc .md-eoc-pill {
-            display: inline-flex; align-items: center; gap: 9px; min-height: 40px; padding: 4px 14px 4px 5px;
-            background: rgba(14, 11, 24, 0.72); color: #ffffff !important; text-decoration: none !important;
-            border: 2.5px solid var(--bd); border-radius: 999px; box-shadow: var(--sh-sm);
-            font: 800 12px/1 'DM Sans', sans-serif; text-transform: uppercase; letter-spacing: .05em;
+            display: inline-flex !important; align-items: center !important; gap: 9px !important;
+            height: 44px !important; box-sizing: border-box !important; margin: 0 !important; padding: 0 15px 0 5px !important;
+            background: rgba(14, 11, 24, 0.74) !important; color: #ffffff !important; text-decoration: none !important;
+            border: 2.5px solid var(--bd) !important; border-radius: 999px !important; box-shadow: var(--sh-sm) !important;
+            font: 800 12px/1 'DM Sans', sans-serif !important; text-transform: uppercase; letter-spacing: .05em;
             backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
             transition: transform .12s ease, background-color .14s ease, box-shadow .12s ease;
         }
-        #md-eoc .md-eoc-pill:hover { background: var(--yellow); color: #000 !important; transform: translate(-1px, -1px); box-shadow: 3px 3px 0 var(--bd); }
+        #md-eoc .md-eoc-pill:hover { background: var(--yellow) !important; color: #000000 !important; transform: translate(-1px, -1px); box-shadow: 3px 3px 0 var(--bd) !important; }
         #md-eoc .md-eoc-pill:active { transform: scale(0.96); }
         #md-eoc .md-eoc-ava {
-            width: 32px; height: 32px; border-radius: 50%; overflow: hidden; flex: 0 0 32px;
-            border: 2px solid var(--bd); background: rgba(255,255,255,.12);
-            display: grid; place-items: center; font: 900 11px/1 'DM Sans', sans-serif; color: #fff;
+            width: 32px !important; height: 32px !important; border-radius: 50% !important; overflow: hidden !important; flex: 0 0 32px !important;
+            border: 2px solid var(--bd) !important; background: rgba(255,255,255,.12);
+            display: grid !important; place-items: center !important; font: 900 11px/1 'DM Sans', sans-serif; color: #fff;
         }
         #md-eoc .md-eoc-ava img { width: 100%; height: 100%; object-fit: cover; display: block; }
         #md-eoc .md-eoc-acts {
-            display: inline-flex; align-items: center; gap: 6px; padding: 4px 6px;
-            background: rgba(14, 11, 24, 0.72); border: 2.5px solid var(--bd); border-radius: 999px;
-            box-shadow: var(--sh-sm); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+            display: inline-flex !important; align-items: center !important; gap: 6px !important;
+            height: 44px !important; box-sizing: border-box !important; margin: 0 !important; padding: 0 6px !important;
+            background: rgba(14, 11, 24, 0.74) !important; border: 2.5px solid var(--bd) !important; border-radius: 999px !important;
+            box-shadow: var(--sh-sm) !important; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
         }
         #md-eoc .md-eoc-act-btn {
             display: inline-flex !important; align-items: center !important; gap: 6px !important;
@@ -5078,8 +5083,8 @@
             background: rgba(255,255,255,0.12); color: #ffffff !important;
             transition: transform .12s ease, box-shadow .12s ease, background-color .14s ease;
         }
-        #md-eoc .md-eoc-btn.primary { background: var(--yellow); color: #ffffff !important; }
-        html[data-md-mode="novels"] #md-eoc .md-eoc-btn.primary { background: var(--lime); }
+        #md-eoc .md-eoc-btn.primary { background: var(--yellow) !important; color: #ffffff !important; }
+        html[data-md-mode="novels"] #md-eoc .md-eoc-btn.primary { background: var(--lime) !important; }
         html:not([data-md-theme="dark"]) #md-eoc .md-eoc-btn.primary { color: #000000 !important; }
         #md-eoc .md-eoc-btn:hover { transform: translate(-1px, -1px); box-shadow: 3px 3px 0 var(--bd); }
         #md-eoc .md-eoc-btn:active { transform: scale(0.96); }
@@ -5109,10 +5114,10 @@
             #md-progress { width: 4px; right: 3px; }
             #md-progress[data-side="left"] { left: 3px; right: auto; }
             #md-eoc {
-                width: calc(100% - 16px) !important; margin: 22px auto 88px !important; padding: 16px 14px 18px !important;
-                border-radius: 14px;
+                width: calc(100% - 16px) !important; margin: 22px auto 88px !important; padding: 0 !important;
+                border-radius: 14px !important;
             }
-            #md-eoc .md-eoc-inner { gap: 12px; }
+            #md-eoc .md-eoc-inner { gap: 12px !important; padding: 16px 14px 18px !important; }
             #md-eoc .md-eoc-top { gap: 8px; }
             #md-eoc .md-eoc-pill { min-height: 36px; padding: 3px 11px 3px 4px; font-size: 11px; }
             #md-eoc .md-eoc-ava { width: 28px; height: 28px; flex-basis: 28px; }
@@ -9030,8 +9035,9 @@
         const novMeta = isNov ? readNovelsMeta()[slug] : null;
         let cover = covers[slug] || (histHit && histHit.cover) || (novMeta && novMeta.cover) || '';
 
-        const wrap = document.createElement('section');
+        const wrap = document.createElement('div');
         wrap.id = 'md-eoc';
+        wrap.setAttribute('role', 'region');
         wrap.setAttribute('aria-label', 'End of chapter');
 
         const hasNext = !!c.next;
