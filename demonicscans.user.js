@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         DemonicScans Neobrutalism + De-bloat
 // @namespace    https://github.com/17Arigato-jwd/neobrutal-scans
-// @version      2026-12-06.7
+// @version      2026-12-06.8
 // @description  Neobrutalist skin for DemonicScans (comic + novel sides): removes ads/popups/account UI/community links, comic<->novel switch, novel reader formatting, adds reader tools (zoom, background, .cbz download) and multi-chapter select + zip download.
 // @author       17Arigato-jwd
 // @homepageURL  https://github.com/17Arigato-jwd/neobrutal-scans
@@ -5700,6 +5700,10 @@
         /* short comments */
         #cw-comments .cw-comment[data-mdx-hide] { display: none !important; }
         #cw-comments .cw-comment[data-mdx-main] > .comment-main { display: none !important; }
+        #cw-comments[data-md-empty],
+        #discuscontainer[data-md-empty],
+        center[data-md-empty],
+        #md-eoc .md-eoc-comments[data-md-empty] { display: none !important; }
 
         /* reader: header auto-hide */
         html:is([data-md-page="chapter"], [data-md-page="nchapter"]) :is(body > nav, body > header) { transition: transform .22s ease, opacity .22s ease !important; }
@@ -9100,6 +9104,7 @@
             if ($('#cw-comments', disc)) {
                 $('.md-eoc-comments', wrap).appendChild(disc);
                 if (discCenter && !discCenter.children.length) discCenter.remove();
+                try { commentsTweaks(); } catch (_) {}
             }
         } else {
             const ntext = $('[data-md-ntext]');
@@ -9493,10 +9498,16 @@
         });
     }
 
-    let cwSortDone = false, cwSortTries = 0;
+    let cwSortDone = false, cwSortTries = 0, cwObsTimer = null;
     function commentsTweaks() {
         const cw = document.getElementById('cw-comments');
         if (!cw) return;
+        if (!cw.dataset.mdCwObs) {
+            cw.dataset.mdCwObs = '1';
+            const kick = () => { clearTimeout(cwObsTimer); cwObsTimer = setTimeout(commentsTweaks, 80); };
+            new MutationObserver(kick).observe(cw, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-ready'] });
+            cw.addEventListener('input', kick, true);
+        }
         if (CONFIG.topComments && !cwSortDone && cw.dataset.ready === '1') {
             const best = cw.querySelector('.sort-tabs button[data-sort="best"]');
             if (best) {
@@ -9562,6 +9573,24 @@
             // a short comment with longer replies only loses its own text, the replies stay
             if (short) a.setAttribute(liveReplies ? 'data-mdx-main' : 'data-mdx-hide', '1');
         }
+        // Hide the entire discussion block when there are no visible comments (0 comments or all filtered out)
+        const listEl = cw.querySelector('#cw-list');
+        const listTxt = (listEl && listEl.textContent || '').trim();
+        const searchInp = cw.querySelector('label.search input, input[type="search"]');
+        const isSearching = !!(searchInp && searchInp.value && searchInp.value.trim());
+        const isLoading = /loading/i.test(listTxt) && !all.length;
+        const isReady = cw.dataset.ready === '1' || all.length > 0 || /no comments/i.test(listTxt);
+        const hasVisible = all.some(c => !c.hasAttribute('data-mdx-hide') && !c.hidden && c.style.display !== 'none');
+        const hideEmpty = isReady && !isLoading && !isSearching && !hasVisible;
+        cw.toggleAttribute('data-md-empty', hideEmpty);
+        const disc = cw.closest('#discuscontainer');
+        if (disc) disc.toggleAttribute('data-md-empty', hideEmpty);
+        const eocComments = cw.closest('.md-eoc-comments');
+        if (eocComments) eocComments.toggleAttribute('data-md-empty', hideEmpty);
+        const discCenter = disc && disc.parentElement && disc.parentElement.tagName === 'CENTER' ? disc.parentElement : null;
+        if (discCenter) discCenter.toggleAttribute('data-md-empty', hideEmpty);
+        const rbComm = $('#md-rbar [data-k="comments"]');
+        if (rbComm) rbComm.style.display = hideEmpty ? 'none' : '';
     }
 
     let faviconDone = false;
