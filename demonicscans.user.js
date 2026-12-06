@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         DemonicScans Neobrutalism + De-bloat
 // @namespace    https://github.com/17Arigato-jwd/neobrutal-scans
-// @version      2026-12-06.14
+// @version      2026-12-06.15
 // @description  Neobrutalist skin for DemonicScans (comic + novel sides): removes ads/popups/account UI/community links, comic<->novel switch, novel reader formatting, adds reader tools (zoom, background, .cbz download) and multi-chapter select + zip download.
 // @author       17Arigato-jwd
 // @homepageURL  https://github.com/17Arigato-jwd/neobrutal-scans
@@ -4691,47 +4691,69 @@
         ${CP} .md-pg-wrap[data-md-state="loading"],
         ${CP} .md-pg-wrap[data-md-state="error"] {
             min-height: clamp(260px, 44vh, 420px);
+            background: var(--page-bg, #0e0c18);
         }
-        ${CP} .md-pg-wrap[data-md-state="queued"] { background: var(--soft); }
+        ${CP} .md-pg-wrap[data-md-state="queued"]::before,
+        ${CP} .md-pg-wrap[data-md-state="loading"]::before {
+            content: ""; position: absolute; inset: 0; z-index: 0; pointer-events: none;
+            background: linear-gradient(110deg, transparent 25%, rgba(255, 255, 255, 0.035) 50%, transparent 75%);
+            background-size: 220% 100%;
+            animation: mdPgShim 1.8s ease-in-out infinite;
+        }
+        @keyframes mdPgShim { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
         ${CP} .md-pg-wrap > img.imgholder {
+            position: relative; z-index: 1;
             width: 100% !important; max-width: 100% !important; margin: 0 !important;
             border-inline: 0 !important; min-height: 0 !important; background: transparent !important;
-            transition: filter .55s cubic-bezier(.22, 1, .36, 1), transform .55s cubic-bezier(.22, 1, .36, 1), opacity .45s ease;
+            transition: filter .5s cubic-bezier(.22, 1, .36, 1), transform .5s cubic-bezier(.22, 1, .36, 1), opacity .4s ease;
         }
         ${CP} .md-pg-wrap[data-md-state="queued"] > img.imgholder {
-            opacity: 0; filter: blur(10px); transform: scale(1.015);
+            opacity: 0; filter: blur(8px); transform: scale(1.045);
         }
         ${CP} .md-pg-wrap[data-md-state="loading"] > img.imgholder {
-            opacity: 1; filter: blur(10px); transform: scale(1.015);
+            opacity: 1; filter: blur(8px); transform: scale(1.045);
         }
         ${CP} .md-pg-wrap[data-md-state="loaded"] > img.imgholder {
             opacity: 1; filter: blur(0); transform: none;
         }
-        /* Cross-browser progressive multi-step blur bleed on loaded neighbors (no mask-image + backdrop-filter glitches) */
+        /* Compact 44px 7-step micro-graduated blur bleed (no shelf lines, never obscures dialogue) */
         ${CP} .md-pg-bleed {
-            position: absolute; left: 0; right: 0; height: 104px; z-index: 1; pointer-events: none;
-            opacity: 0; transition: opacity .52s cubic-bezier(.22, 1, .36, 1);
+            position: absolute; left: 0; right: 0; height: 44px; z-index: 2; pointer-events: none;
+            opacity: 0; transition: opacity .48s cubic-bezier(.22, 1, .36, 1);
         }
         ${CP} .md-pg-bleed.top { top: 0; }
         ${CP} .md-pg-bleed.bot { bottom: 0; }
         ${CP} .md-pg-bleed i {
             position: absolute; left: 0; right: 0; display: block; pointer-events: none;
         }
-        ${CP} .md-pg-bleed.top i:nth-child(1) { top: 0; height: 28px; backdrop-filter: blur(7px); -webkit-backdrop-filter: blur(7px); }
-        ${CP} .md-pg-bleed.top i:nth-child(2) { top: 0; height: 56px; backdrop-filter: blur(3.5px); -webkit-backdrop-filter: blur(3.5px); }
-        ${CP} .md-pg-bleed.top i:nth-child(3) { top: 0; height: 86px; backdrop-filter: blur(1.8px); -webkit-backdrop-filter: blur(1.8px); }
-        ${CP} .md-pg-bleed.top i:nth-child(4) { top: 0; height: 104px; backdrop-filter: blur(0.8px); -webkit-backdrop-filter: blur(0.8px); }
-        ${CP} .md-pg-bleed.bot i:nth-child(1) { bottom: 0; height: 28px; backdrop-filter: blur(7px); -webkit-backdrop-filter: blur(7px); }
-        ${CP} .md-pg-bleed.bot i:nth-child(2) { bottom: 0; height: 56px; backdrop-filter: blur(3.5px); -webkit-backdrop-filter: blur(3.5px); }
-        ${CP} .md-pg-bleed.bot i:nth-child(3) { bottom: 0; height: 86px; backdrop-filter: blur(1.8px); -webkit-backdrop-filter: blur(1.8px); }
-        ${CP} .md-pg-bleed.bot i:nth-child(4) { bottom: 0; height: 104px; backdrop-filter: blur(0.8px); -webkit-backdrop-filter: blur(0.8px); }
+        ${CP} .md-pg-bleed.top i:nth-child(1) { top: 0; height: 6px; backdrop-filter: blur(1.2px); -webkit-backdrop-filter: blur(1.2px); }
+        ${CP} .md-pg-bleed.top i:nth-child(2) { top: 0; height: 12px; backdrop-filter: blur(1.1px); -webkit-backdrop-filter: blur(1.1px); }
+        ${CP} .md-pg-bleed.top i:nth-child(3) { top: 0; height: 18px; backdrop-filter: blur(1.0px); -webkit-backdrop-filter: blur(1.0px); }
+        ${CP} .md-pg-bleed.top i:nth-child(4) { top: 0; height: 24px; backdrop-filter: blur(0.9px); -webkit-backdrop-filter: blur(0.9px); }
+        ${CP} .md-pg-bleed.top i:nth-child(5) { top: 0; height: 31px; backdrop-filter: blur(0.8px); -webkit-backdrop-filter: blur(0.8px); }
+        ${CP} .md-pg-bleed.top i:nth-child(6) { top: 0; height: 38px; backdrop-filter: blur(0.6px); -webkit-backdrop-filter: blur(0.6px); }
+        ${CP} .md-pg-bleed.top i:nth-child(7) { top: 0; height: 44px; backdrop-filter: blur(0.4px); -webkit-backdrop-filter: blur(0.4px); }
+        ${CP} .md-pg-bleed.bot i:nth-child(1) { bottom: 0; height: 6px; backdrop-filter: blur(1.2px); -webkit-backdrop-filter: blur(1.2px); }
+        ${CP} .md-pg-bleed.bot i:nth-child(2) { bottom: 0; height: 12px; backdrop-filter: blur(1.1px); -webkit-backdrop-filter: blur(1.1px); }
+        ${CP} .md-pg-bleed.bot i:nth-child(3) { bottom: 0; height: 18px; backdrop-filter: blur(1.0px); -webkit-backdrop-filter: blur(1.0px); }
+        ${CP} .md-pg-bleed.bot i:nth-child(4) { bottom: 0; height: 24px; backdrop-filter: blur(0.9px); -webkit-backdrop-filter: blur(0.9px); }
+        ${CP} .md-pg-bleed.bot i:nth-child(5) { bottom: 0; height: 31px; backdrop-filter: blur(0.8px); -webkit-backdrop-filter: blur(0.8px); }
+        ${CP} .md-pg-bleed.bot i:nth-child(6) { bottom: 0; height: 38px; backdrop-filter: blur(0.6px); -webkit-backdrop-filter: blur(0.6px); }
+        ${CP} .md-pg-bleed.bot i:nth-child(7) { bottom: 0; height: 44px; backdrop-filter: blur(0.4px); -webkit-backdrop-filter: blur(0.4px); }
+        /* Soft fade into unified placeholder color when adjacent slot has no pixels yet */
+        ${CP} .md-pg-wrap[data-md-bleed-top-empty] > .md-pg-bleed.top {
+            background: linear-gradient(to bottom, var(--page-bg, #0e0c18) 0%, transparent 100%);
+        }
+        ${CP} .md-pg-wrap[data-md-bleed-bottom-empty] > .md-pg-bleed.bot {
+            background: linear-gradient(to top, var(--page-bg, #0e0c18) 0%, transparent 100%);
+        }
         ${CP} .md-pg-wrap[data-md-state="loaded"][data-md-bleed-top] > .md-pg-bleed.top,
         ${CP} .md-pg-wrap[data-md-state="loaded"][data-md-bleed-bottom] > .md-pg-bleed.bot {
             opacity: 1;
         }
         ${CP} .md-pg-spin {
-            position: absolute; inset: 0; z-index: 2; pointer-events: none;
-            display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+            position: absolute; inset: 0; z-index: 3; pointer-events: none;
+            display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 9px;
             opacity: 1; transform: scale(1);
             transition: opacity .4s ease, transform .4s ease;
         }
@@ -4739,11 +4761,17 @@
             opacity: 0; transform: scale(0.92); pointer-events: none;
         }
         ${CP} .md-pg-wrap[data-md-state="error"] .md-pg-spin { pointer-events: auto; cursor: pointer; }
+        ${CP} .md-pg-ring-bg {
+            width: 48px; height: 48px; border-radius: 50%;
+            display: grid; place-items: center;
+            background: rgba(14, 11, 24, 0.74);
+            border: 2px solid var(--bd); box-shadow: var(--sh-sm);
+            backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+        }
         ${CP} .md-pg-ring {
-            width: 38px; height: 38px; border-radius: 50%;
-            border: 3.5px solid rgba(255, 255, 255, 0.22);
+            width: 26px; height: 26px; border-radius: 50%;
+            border: 3px solid rgba(255, 255, 255, 0.24);
             border-top-color: var(--yellow);
-            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
             animation: mdPgSpin .78s linear infinite;
         }
         ${CP} .md-pg-wrap[data-md-state="loaded"] .md-pg-ring,
@@ -9009,13 +9037,18 @@
         limit() { const v = getPageBatch(); return v === 0 ? Infinity : v; },
         syncBleed() {
             const list = this.items;
-            const busy = el => { const s = el && el.dataset.mdState; return s === 'loading' || s === 'queued'; };
+            const busy = it => { const s = it && it.wrap && it.wrap.dataset.mdState; return s === 'loading' || s === 'queued'; };
+            const empty = it => busy(it) && (!it.img || !it.img.naturalWidth);
             for (let i = 0; i < list.length; i++) {
                 const w = list[i].wrap;
                 if (!w || !w.isConnected) continue;
                 const isLoaded = w.dataset.mdState === 'loaded';
-                w.toggleAttribute('data-md-bleed-top', isLoaded && i > 0 && busy(list[i - 1].wrap));
-                w.toggleAttribute('data-md-bleed-bottom', isLoaded && i + 1 < list.length && busy(list[i + 1].wrap));
+                const prev = i > 0 ? list[i - 1] : null;
+                const next = i + 1 < list.length ? list[i + 1] : null;
+                w.toggleAttribute('data-md-bleed-top', isLoaded && busy(prev));
+                w.toggleAttribute('data-md-bleed-bottom', isLoaded && busy(next));
+                w.toggleAttribute('data-md-bleed-top-empty', isLoaded && empty(prev));
+                w.toggleAttribute('data-md-bleed-bottom-empty', isLoaded && empty(next));
             }
         },
         pump() {
@@ -9069,9 +9102,16 @@
             if (img.complete && img.naturalWidth > 0) finish(true);
         },
         prioritize(item) {
-            if (!item || item.started || item.wrap.dataset.mdState === 'loaded') return;
-            const i = this.queue.indexOf(item);
-            if (i > 0) { this.queue.splice(i, 1); this.queue.unshift(item); }
+            if (!item) return;
+            const idx = this.items.indexOf(item);
+            const windowItems = [item, this.items[idx + 1], this.items[idx - 1]].filter(
+                it => it && !it.started && it.wrap && it.wrap.dataset.mdState !== 'loaded'
+            );
+            for (let k = windowItems.length - 1; k >= 0; k--) {
+                const it = windowItems[k];
+                const q = this.queue.indexOf(it);
+                if (q > 0) { this.queue.splice(q, 1); this.queue.unshift(it); }
+            }
             this.pump();
         },
         setBatch(val) {
@@ -9108,14 +9148,14 @@
             const spin = document.createElement('div');
             spin.className = 'md-pg-spin';
             spin.setAttribute('aria-hidden', 'true');
-            spin.innerHTML = `<span class="md-pg-ring"></span><span class="md-pg-num">Page ${idx + 1} / ${total}</span>`;
+            spin.innerHTML = `<span class="md-pg-ring-bg"><span class="md-pg-ring"></span></span><span class="md-pg-num">Page ${idx + 1} / ${total}</span>`;
 
             const bTop = document.createElement('div');
             bTop.className = 'md-pg-bleed top'; bTop.setAttribute('aria-hidden', 'true');
-            bTop.innerHTML = '<i></i><i></i><i></i><i></i>';
+            bTop.innerHTML = '<i></i><i></i><i></i><i></i><i></i><i></i><i></i>';
             const bBot = document.createElement('div');
             bBot.className = 'md-pg-bleed bot'; bBot.setAttribute('aria-hidden', 'true');
-            bBot.innerHTML = '<i></i><i></i><i></i><i></i>';
+            bBot.innerHTML = '<i></i><i></i><i></i><i></i><i></i><i></i><i></i>';
 
             if (img.parentNode) img.parentNode.insertBefore(wrap, img);
             wrap.appendChild(img);
