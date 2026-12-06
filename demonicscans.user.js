@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         DemonicScans Neobrutalism + De-bloat
 // @namespace    https://github.com/17Arigato-jwd/neobrutal-scans
-// @version      2026-12-06.19
+// @version      2026-12-06.20
 // @description  Neobrutalist skin for DemonicScans (comic + novel sides): removes ads/popups/account UI/community links, comic<->novel switch, novel reader formatting, adds reader tools (zoom, background, .cbz download) and multi-chapter select + zip download.
 // @author       17Arigato-jwd
 // @homepageURL  https://github.com/17Arigato-jwd/neobrutal-scans
@@ -5150,16 +5150,29 @@
         .md-rchap-bm:hover { color: var(--ink); transform: translate(-1px, -1px); }
         .md-rchap-bm.is-bm { background: #f5b942 !important; color: #000 !important; }
         #md-rbar .md-rb-btn.is-bm { background: #f5b942 !important; color: #000 !important; }
+        /* Gold border for bookmarked chapters across Overview & Chapter Switcher */
+        #chapters-list a.chplinks[data-md-bm],
+        #md-novel-ov a.md-nov-ch[data-md-bm],
+        .md-rchap-item[data-md-bm] {
+            border-color: #f5b942 !important;
+            box-shadow: 0 0 0 1px rgba(245, 185, 66, 0.35), var(--sh-sm) !important;
+        }
+        /* Keep chapter date aligned right beside the bookmark button instead of floating center */
+        #chapters-list a.chplinks > :not(.md-ov-ch-bm):last-of-type,
+        #chapters-list a.chplinks > span:not(.md-ov-ch-bm),
+        #md-novel-ov a.md-nov-ch > span:not(.md-ov-ch-bm) {
+            margin-left: auto;
+        }
         /* Overview chapter row bookmark button */
         .md-ov-ch-bm {
             flex: 0 0 auto; display: inline-flex !important; align-items: center !important; justify-content: center !important;
-            width: 28px !important; height: 28px !important; margin-left: 6px !important; padding: 0 !important;
+            width: 28px !important; height: 28px !important; margin-left: 8px !important; padding: 0 !important;
             border-radius: 6px !important; border: 1.5px solid var(--bd) !important;
             background: transparent !important; color: var(--muted) !important; box-shadow: none !important; cursor: pointer !important;
         }
         .md-ov-ch-bm svg { width: 13px; height: 13px; }
         .md-ov-ch-bm:hover { background: var(--soft) !important; color: var(--ink) !important; }
-        .md-ov-ch-bm.is-bm { background: #f5b942 !important; color: #000 !important; }
+        .md-ov-ch-bm.is-bm { background: #f5b942 !important; color: #000 !important; border-color: #f5b942 !important; }
         /* Library Bookmarked Chapters & Starred Comments list view */
         .md-lib-list { display: flex; flex-direction: column; gap: 10px; }
         .md-lib-row {
@@ -5413,11 +5426,26 @@
                 grid-template-columns: auto minmax(0, 1fr) auto;
                 gap: 6px; padding: max(8px, env(safe-area-inset-top)) 10px 8px;
             }
-            #md-rbar .md-rb-left, #md-rbar .md-rb-right { gap: 5px; }
+            #md-rbar .md-rb-left, #md-rbar .md-rb-right { gap: 4px; }
             #md-rbar .md-rb-lbl { display: none; }
             #md-rbar a.md-rb-btn, #md-rbar button.md-rb-btn {
-                width: 38px; height: 38px; padding: 0;
+                width: 34px; height: 34px; padding: 0;
             }
+            #md-rbar .md-rb-btn svg { width: 16px; height: 16px; }
+            .md-rchap-bm-filter span { display: none; }
+            .md-rchap-bm-filter { width: 40px; padding: 0; justify-content: center; }
+            .md-ov-ch-bm { width: 32px !important; height: 32px !important; margin-left: 6px !important; }
+            #chapters-list a.chplinks { padding: 8px 10px !important; gap: 6px !important; }
+            #cw-comments .sort-tabs { display: grid !important; grid-template-columns: repeat(3, 1fr) !important; width: 100% !important; }
+            #cw-comments .sort-tabs button { width: 100% !important; justify-content: center !important; padding: 7px 6px !important; font-size: 11px !important; }
+            #cw-comments .tools-right { width: 100% !important; display: flex !important; flex-wrap: nowrap !important; gap: 6px !important; }
+            #cw-comments .tools-right label.search { flex: 1 1 auto !important; min-width: 0 !important; width: auto !important; }
+            #cw-comments .cw-avatar { width: 32px !important; height: 32px !important; flex: 0 0 32px !important; }
+            #cw-comments .cw-comment-head { gap: 4px 8px !important; }
+            #cw-comments .comment-meta { gap: 6px !important; }
+            #cw-comments .md-cw-star { width: 24px !important; height: 24px !important; }
+            #cw-comments .md-cw-pin-badge { padding: 1px 6px !important; font-size: 9.5px !important; }
+            #cw-comments .cw-time { font-size: 10.5px !important; }
             #md-rbar .md-rb-title { max-width: 100%; gap: 2px; }
             #md-rbar .md-rb-title b { font-size: 12px; }
             #md-rbar .md-rb-chap { max-width: 100%; font-size: 10.5px; padding: 2px 8px; }
@@ -7956,6 +7984,7 @@
                 b.className = 'md-ov-ch-bm';
                 const paint = () => {
                     const on = isChapterBookmarked(href);
+                    a.toggleAttribute('data-md-bm', on);
                     b.classList.toggle('is-bm', on);
                     b.innerHTML = on ? ICON.bookmarkFill : ICON.bookmark;
                     b.title = on ? 'Remove chapter bookmark' : 'Bookmark chapter';
@@ -9407,7 +9436,7 @@
             listEl.innerHTML = filtered.length ? filtered.map(c => {
                 const isBm = !!bms[chapBookmarkKey(c.href)];
                 return `<div class="md-rchap-row">
-                    <a class="md-rchap-item${c.current ? ' is-cur' : ''}" href="${escA(c.href)}"><span>${esc(c.label)}</span></a>
+                    <a class="md-rchap-item${c.current ? ' is-cur' : ''}"${isBm ? ' data-md-bm' : ''} href="${escA(c.href)}"><span>${esc(c.label)}</span></a>
                     <button type="button" class="md-rchap-bm${isBm ? ' is-bm' : ''}" data-ch-href="${escA(c.href)}" data-ch-lbl="${escA(c.label)}" title="${isBm ? 'Remove bookmark' : 'Bookmark chapter'}">${isBm ? ICON.bookmarkFill : ICON.bookmark}</button>
                 </div>`;
             }).join('') : `<p style="opacity:.7;font-size:13px">${bmOnly ? 'No bookmarked chapters in this series yet.' : 'No matching chapters.'}</p>`;
