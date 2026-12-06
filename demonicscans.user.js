@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         DemonicScans Neobrutalism + De-bloat
 // @namespace    https://github.com/17Arigato-jwd/neobrutal-scans
-// @version      2026-12-06.5
+// @version      2026-12-06.6
 // @description  Neobrutalist skin for DemonicScans (comic + novel sides): removes ads/popups/account UI/community links, comic<->novel switch, novel reader formatting, adds reader tools (zoom, background, .cbz download) and multi-chapter select + zip download.
 // @author       17Arigato-jwd
 // @homepageURL  https://github.com/17Arigato-jwd/neobrutal-scans
@@ -6402,7 +6402,8 @@
         // 1. classify tracks
         for (const t of findTracks()) {
             if (t.closest('#md-hero') || t.closest('#md-continue-reading') || t.id === 'md-continue-reading' || t.closest('[data-md-hero-source]') || t.hasAttribute('data-md-hero-source') || t.dataset.md) continue;
-            if (t.classList.contains('advanced-container') || t.querySelector('.advanced-element')) {
+            const isPaginatedList = /newmangalist|lastupdates|lastnvupdates|translationlist|advanced-search/i.test(location.pathname) || !!document.querySelector('.pagination');
+            if (t.classList.contains('advanced-container') || t.querySelector('.advanced-element') || t.querySelector('.updates-element') || isPaginatedList) {
                 t.dataset.md = 'grid';
                 continue;
             }
