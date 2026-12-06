@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         DemonicScans Neobrutalism + De-bloat
 // @namespace    https://github.com/17Arigato-jwd/neobrutal-scans
-// @version      2026-12-06.2
+// @version      2026-12-06.3
 // @description  Neobrutalist skin for DemonicScans (comic + novel sides): removes ads/popups/account UI/community links, comic<->novel switch, novel reader formatting, adds reader tools (zoom, background, .cbz download) and multi-chapter select + zip download.
 // @author       17Arigato-jwd
 // @homepageURL  https://github.com/17Arigato-jwd/neobrutal-scans
@@ -4910,36 +4910,38 @@
         }
         /* End-of-Chapter Atmospheric Stage (#md-eoc) — cover-tinted glow + Neobrutalist frame wrapping comments */
         #md-eoc {
-            --eoc-r: 96; --eoc-g: 48; --eoc-b: 152;
-            --eoc-dr: 22; --eoc-dg: 14; --eoc-db: 38;
-            position: relative; overflow: hidden;
-            width: min(var(--col-r), calc(100% - 24px), 960px);
-            margin: 36px auto 92px; padding: 20px; box-sizing: border-box;
-            background: rgb(var(--eoc-dr), var(--eoc-dg), var(--eoc-db));
+            --eoc-r: 112; --eoc-g: 52; --eoc-b: 168;
+            position: relative !important; overflow: hidden !important;
+            width: min(var(--col-r), calc(100% - 24px), 960px) !important;
+            margin: 36px auto 92px !important; padding: 22px 22px 24px !important; box-sizing: border-box !important;
+            background: #120c21 !important;
             color: #ffffff;
-            border: var(--bw) solid var(--bd); border-radius: 16px; box-shadow: var(--sh);
+            border: var(--bw) solid var(--bd) !important; border-radius: 16px !important; box-shadow: var(--sh) !important;
             font-family: 'DM Sans', system-ui, sans-serif; text-align: left;
         }
         html[data-md-mode="novels"] #md-eoc {
             --eoc-r: 28; --eoc-g: 106; --eoc-b: 96;
-            --eoc-dr: 13; --eoc-dg: 24; --eoc-db: 36;
         }
         #md-eoc .md-eoc-bg {
-            position: absolute; inset: -28px; z-index: 0; pointer-events: none;
-            background: rgb(var(--eoc-dr), var(--eoc-dg), var(--eoc-db));
+            position: absolute !important; inset: -28px !important; z-index: 0; pointer-events: none;
+            background: #120c21;
         }
         #md-eoc .md-eoc-bg img {
             width: 100%; height: 100%; object-fit: cover; display: block;
-            filter: blur(28px) saturate(1.35) brightness(0.42);
-            opacity: 0; transition: opacity .35s ease;
+            filter: blur(34px) saturate(1.4) brightness(0.42);
+            opacity: 0; transition: opacity .45s ease;
         }
-        #md-eoc .md-eoc-bg img.is-ready { opacity: .92; }
+        #md-eoc .md-eoc-bg img.is-ready { opacity: .68; }
         #md-eoc .md-eoc-bg::after {
             content: ""; position: absolute; inset: 0;
-            background: radial-gradient(ellipse 90% 60% at 50% 14%,
-                rgba(var(--eoc-r), var(--eoc-g), var(--eoc-b), 0.52) 0%,
-                rgba(var(--eoc-r), var(--eoc-g), var(--eoc-b), 0.78) 48%,
-                rgba(var(--eoc-dr), var(--eoc-dg), var(--eoc-db), 0.96) 100%);
+            background:
+                radial-gradient(ellipse 88% 52% at 50% 6%, rgba(var(--eoc-r), var(--eoc-g), var(--eoc-b), 0.78) 0%, transparent 72%),
+                linear-gradient(to bottom,
+                    rgba(var(--eoc-r), var(--eoc-g), var(--eoc-b), 0.74) 0%,
+                    rgba(var(--eoc-r), var(--eoc-g), var(--eoc-b), 0.48) 32%,
+                    rgba(34, 21, 58, 0.84) 64%,
+                    rgba(18, 12, 33, 0.98) 100%);
+            transition: background .45s ease;
         }
         #md-eoc .md-eoc-inner {
             position: relative; z-index: 1; display: flex; flex-direction: column; gap: 16px;
@@ -5067,7 +5069,7 @@
             #md-progress { width: 4px; right: 3px; }
             #md-progress[data-side="left"] { left: 3px; right: auto; }
             #md-eoc {
-                width: calc(100% - 16px); margin: 22px auto 88px; padding: 14px 12px 16px;
+                width: calc(100% - 16px) !important; margin: 22px auto 88px !important; padding: 16px 14px 18px !important;
                 border-radius: 14px;
             }
             #md-eoc .md-eoc-inner { gap: 12px; }
@@ -8886,43 +8888,82 @@
 
     function sampleCoverTint(srcUrl, el) {
         if (!srcUrl || !el) return;
+        const extractFromImg = (im, revokeUrl) => {
+            try {
+                const c = document.createElement('canvas');
+                c.width = c.height = 32;
+                const x = c.getContext('2d', { willReadFrequently: true });
+                if (!x) return;
+                x.drawImage(im, 0, 0, 32, 32);
+                const data = x.getImageData(0, 0, 32, 32).data;
+                // Hue-bucketed saturation-weighted primary color extraction (picks the cover's true signature color)
+                const buckets = Array.from({ length: 12 }, () => ({ r: 0, g: 0, b: 0, w: 0 }));
+                let allR = 0, allG = 0, allB = 0, allW = 0;
+                for (let i = 0; i < data.length; i += 4) {
+                    const pr = data[i], pg = data[i + 1], pb = data[i + 2];
+                    const r1 = pr / 255, g1 = pg / 255, b1 = pb / 255;
+                    const max = Math.max(r1, g1, b1), min = Math.min(r1, g1, b1);
+                    const d = max - min;
+                    const lum = (max + min) / 2;
+                    if (lum < 0.08 || lum > 0.88) continue;
+                    const sat = d === 0 ? 0 : d / (1 - Math.abs(2 * lum - 1));
+                    const w = 0.2 + sat * sat * 4;
+                    allR += pr * w; allG += pg * w; allB += pb * w; allW += w;
+                    if (sat >= 0.22) {
+                        let h = 0;
+                        if (d > 0) {
+                            if (max === r1) h = ((g1 - b1) / d + (g1 < b1 ? 6 : 0));
+                            else if (max === g1) h = (b1 - r1) / d + 2;
+                            else h = (r1 - g1) / d + 4;
+                            h *= 60;
+                        }
+                        const bi = Math.min(11, Math.floor(h / 30));
+                        buckets[bi].r += pr * w; buckets[bi].g += pg * w; buckets[bi].b += pb * w; buckets[bi].w += w;
+                    }
+                }
+                const top = buckets.reduce((best, b) => (b.w > best.w ? b : best), { w: 0 });
+                const pick = top.w > 0 ? top : { r: allR, g: allG, b: allB, w: allW };
+                if (pick.w > 0) {
+                    let cr = Math.round(pick.r / pick.w);
+                    let cg = Math.round(pick.g / pick.w);
+                    let cb = Math.round(pick.b / pick.w);
+                    // Normalize brightness so the top glow stays rich and legible against white text
+                    const peak = Math.max(cr, cg, cb, 1);
+                    if (peak > 195) { const s = 195 / peak; cr = Math.round(cr * s); cg = Math.round(cg * s); cb = Math.round(cb * s); }
+                    else if (peak < 115) { const s = 115 / peak; cr = Math.min(200, Math.round(cr * s)); cg = Math.min(200, Math.round(cg * s)); cb = Math.min(200, Math.round(cb * s)); }
+                    el.style.setProperty('--eoc-r', String(cr));
+                    el.style.setProperty('--eoc-g', String(cg));
+                    el.style.setProperty('--eoc-b', String(cb));
+                }
+            } catch (_) {} finally {
+                if (revokeUrl) try { URL.revokeObjectURL(revokeUrl); } catch (_) {}
+            }
+        };
+        const absUrl = (() => { try { return new URL(srcUrl, location.href).href; } catch (_) { return srcUrl; } })();
+        if (typeof GM_xmlhttpRequest === 'function') {
+            try {
+                GM_xmlhttpRequest({
+                    method: 'GET',
+                    url: absUrl,
+                    responseType: 'blob',
+                    onload: res => {
+                        if (res.status >= 200 && res.status < 300 && res.response) {
+                            const blobUrl = URL.createObjectURL(res.response);
+                            const im = new Image();
+                            im.onload = () => extractFromImg(im, blobUrl);
+                            im.onerror = () => { try { URL.revokeObjectURL(blobUrl); } catch (_) {} };
+                            im.src = blobUrl;
+                        }
+                    },
+                });
+                return;
+            } catch (_) {}
+        }
         try {
             const im = new Image();
             im.crossOrigin = 'anonymous';
-            im.onload = () => {
-                try {
-                    const c = document.createElement('canvas');
-                    c.width = c.height = 24;
-                    const x = c.getContext('2d', { willReadFrequently: true });
-                    if (!x) return;
-                    x.drawImage(im, 0, 0, 24, 24);
-                    const data = x.getImageData(0, 0, 24, 24).data;
-                    let r = 0, g = 0, b = 0, wSum = 0;
-                    for (let i = 0; i < data.length; i += 4) {
-                        const pr = data[i], pg = data[i + 1], pb = data[i + 2];
-                        const max = Math.max(pr, pg, pb), min = Math.min(pr, pg, pb);
-                        const lum = (max + min) / 510;
-                        const sat = max === min ? 0 : (max - min) / (max + min > 255 ? 510 - max - min : max + min);
-                        if (lum < 0.08 || lum > 0.9) continue;
-                        const w = 0.25 + sat * 2.2;
-                        r += pr * w; g += pg * w; b += pb * w; wSum += w;
-                    }
-                    if (wSum > 0) {
-                        const avgR = Math.round(r / wSum), avgG = Math.round(g / wSum), avgB = Math.round(b / wSum);
-                        // Keep vibrant mid-dark base + deep dark floor for crisp white text contrast
-                        const cr = Math.max(38, Math.min(185, avgR));
-                        const cg = Math.max(24, Math.min(155, avgG));
-                        const cb = Math.max(32, Math.min(185, avgB));
-                        el.style.setProperty('--eoc-r', String(cr));
-                        el.style.setProperty('--eoc-g', String(cg));
-                        el.style.setProperty('--eoc-b', String(cb));
-                        el.style.setProperty('--eoc-dr', String(Math.round(cr * 0.24)));
-                        el.style.setProperty('--eoc-dg', String(Math.round(cg * 0.24)));
-                        el.style.setProperty('--eoc-db', String(Math.round(cb * 0.24)));
-                    }
-                } catch (_) { /* CORS-tainted canvas: keep crisp theme-aware fallback tint */ }
-            };
-            im.src = srcUrl;
+            im.onload = () => extractFromImg(im, null);
+            im.src = absUrl;
         } catch (_) {}
     }
 
