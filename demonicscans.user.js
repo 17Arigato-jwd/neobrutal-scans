@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         DemonicScans Neobrutalism + De-bloat
 // @namespace    https://github.com/17Arigato-jwd/neobrutal-scans
-// @version      2026-12-06.11
+// @version      2026-12-06.12
 // @description  Neobrutalist skin for DemonicScans (comic + novel sides): removes ads/popups/account UI/community links, comic<->novel switch, novel reader formatting, adds reader tools (zoom, background, .cbz download) and multi-chapter select + zip download.
 // @author       17Arigato-jwd
 // @homepageURL  https://github.com/17Arigato-jwd/neobrutal-scans
@@ -4673,6 +4673,14 @@
             min-height: 140px; background: var(--soft); color: var(--muted);
             border-inline: var(--bw) solid var(--rail);
         }
+        ${CP} video.imgholder, ${CP} .main-width video {
+            display: block !important; margin: 0 auto !important;
+            width: min(100%, calc(var(--md-base) * var(--md-zoom))) !important; max-width: 100% !important; height: auto !important;
+            background: #000; border-inline: var(--bw) solid var(--rail);
+        }
+        html[data-md-page="chapter"][data-md-stretch="1"] :is(video.imgholder, .main-width video) {
+            width: 100vw !important; max-width: 100vw !important; border-inline: 0 !important;
+        }
         ${CP} .md-pg-wrap {
             position: relative !important; display: block !important; margin: 0 auto !important;
             width: min(100%, calc(var(--md-base) * var(--md-zoom))) !important; max-width: 100% !important;
@@ -4690,28 +4698,48 @@
             transition: filter .55s cubic-bezier(.22, 1, .36, 1), transform .55s cubic-bezier(.22, 1, .36, 1), opacity .45s ease;
         }
         ${CP} .md-pg-wrap[data-md-state="queued"] > img.imgholder {
-            opacity: 0; filter: blur(12px); transform: scale(1.02);
+            opacity: 0; filter: blur(11px); transform: scale(1.02);
         }
         ${CP} .md-pg-wrap[data-md-state="loading"] > img.imgholder {
-            opacity: 0.72; filter: blur(9px) saturate(0.95); transform: scale(1.015);
+            opacity: 0.74; filter: blur(8px) saturate(0.96); transform: scale(1.015);
         }
         ${CP} .md-pg-wrap[data-md-state="loaded"] > img.imgholder {
             opacity: 1; filter: blur(0); transform: none;
         }
-        ${CP} .md-pg-wrap::before {
-            content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none;
-            background: linear-gradient(to bottom,
-                rgba(16, 13, 28, 0.42) 0%,
-                rgba(16, 13, 28, 0.14) 16%,
-                rgba(16, 13, 28, 0.14) 84%,
-                rgba(16, 13, 28, 0.42) 100%);
-            backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
-            -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 10%, #000 90%, transparent 100%);
-            mask-image: linear-gradient(to bottom, transparent 0%, #000 10%, #000 90%, transparent 100%);
-            opacity: 0; transition: opacity .5s ease;
+        /* Continuous atmospheric veil inside loading/queued pages + seamless neighbor edge-bleed */
+        ${CP} .md-pg-wrap::before,
+        ${CP} .md-pg-wrap::after {
+            content: ""; position: absolute; left: 0; right: 0; z-index: 1; pointer-events: none;
+            opacity: 0; transition: opacity .52s cubic-bezier(.22, 1, .36, 1);
         }
         ${CP} .md-pg-wrap[data-md-state="queued"]::before,
-        ${CP} .md-pg-wrap[data-md-state="loading"]::before { opacity: 1; }
+        ${CP} .md-pg-wrap[data-md-state="loading"]::before {
+            top: 0; bottom: 0; opacity: 1;
+            background: rgba(16, 13, 28, 0.24);
+            backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px);
+        }
+        /* Bottom edge of a loaded page right ABOVE a loading/queued page softly blurs into the seam */
+        ${CP} .md-pg-wrap[data-md-state="loaded"]::after {
+            bottom: 0; height: 68px;
+            background: linear-gradient(to bottom, transparent 0%, rgba(16, 13, 28, 0.22) 100%);
+            backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+            -webkit-mask-image: linear-gradient(to bottom, transparent 0%, rgba(0, 0, 0, 0.45) 55%, #000 100%);
+            mask-image: linear-gradient(to bottom, transparent 0%, rgba(0, 0, 0, 0.45) 55%, #000 100%);
+        }
+        ${CP} .md-pg-wrap[data-md-state="loaded"]:has(+ .md-pg-wrap:is([data-md-state="loading"], [data-md-state="queued"]))::after {
+            opacity: 1;
+        }
+        /* Top edge of a loaded page right BELOW a loading/queued page softly blurs out from the seam */
+        ${CP} .md-pg-wrap[data-md-state="loaded"]::before {
+            top: 0; height: 68px;
+            background: linear-gradient(to top, transparent 0%, rgba(16, 13, 28, 0.22) 100%);
+            backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+            -webkit-mask-image: linear-gradient(to top, transparent 0%, rgba(0, 0, 0, 0.45) 55%, #000 100%);
+            mask-image: linear-gradient(to top, transparent 0%, rgba(0, 0, 0, 0.45) 55%, #000 100%);
+        }
+        ${CP} .md-pg-wrap:is([data-md-state="loading"], [data-md-state="queued"]) + .md-pg-wrap[data-md-state="loaded"]::before {
+            opacity: 1;
+        }
         ${CP} .md-pg-spin {
             position: absolute; inset: 0; z-index: 2; pointer-events: none;
             display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
@@ -5202,7 +5230,7 @@
 
         /* Mobile Chapter Reader Optimizations (<= 768px) */
         @media (max-width: 768px) {
-            ${CP} img.imgholder, ${CP} .md-pg-wrap {
+            ${CP} img.imgholder, ${CP} video.imgholder, ${CP} .main-width video, ${CP} .md-pg-wrap {
                 width: 100% !important; max-width: 100vw !important;
                 border-inline: 0 !important;
             }
@@ -5490,28 +5518,45 @@
         #cw-comments .comment-main:has(.rank-7) { background: radial-gradient(ellipse 65% 88% at 0% 0%, rgba(232, 72, 165, 0.22) 0%, rgba(232, 72, 165, 0.06) 46%, transparent 78%), #11101b !important; }
         #cw-comments .comment-main:has(.rank-8) { background: radial-gradient(ellipse 70% 92% at 0% 0%, rgba(220, 38, 62, 0.28) 0%, rgba(120, 16, 40, 0.11) 48%, transparent 80%), #11101b !important; }
         #cw-comments .cw-spoiler {
-            display: inline-flex !important; align-items: center !important; gap: 6px !important;
-            min-height: 28px !important; padding: 4px 11px !important; margin: 2px 0 !important;
-            border-radius: 7px !important; font: 700 11.5px/1.35 'JetBrains Mono', monospace !important;
-            letter-spacing: .03em !important; text-align: left !important; white-space: pre-wrap !important;
-            transition: background-color .15s ease, border-color .15s ease !important;
+            position: relative !important; overflow: hidden !important;
+            display: inline-block !important; max-width: 100% !important;
+            min-height: 30px !important; padding: 7px 12px !important; margin: 4px 0 !important;
+            border-radius: 8px !important; font: 500 14px/1.5 'DM Sans', sans-serif !important;
+            text-align: left !important; white-space: pre-wrap !important; cursor: pointer !important;
+            transition: background-color .18s ease, border-color .18s ease, color .18s ease !important;
         }
         #cw-comments .cw-spoiler[aria-expanded="false"] {
-            background: #1c1830 !important; color: #d8ceff !important; -webkit-text-fill-color: #d8ceff !important;
+            min-width: 196px !important;
+            background: #18142a !important;
+            color: transparent !important; -webkit-text-fill-color: transparent !important;
+            text-shadow: 0 0 12px rgba(210, 198, 255, 0.36) !important;
             border: 1.5px dashed #8a73ff !important; box-shadow: none !important;
+            user-select: none !important;
         }
-        #cw-comments .cw-spoiler[aria-expanded="false"]:empty::before {
+        #cw-comments .cw-spoiler[aria-expanded="false"]::after {
             content: "SPOILER · CLICK TO REVEAL";
-            color: #d8ceff; -webkit-text-fill-color: #d8ceff;
+            position: absolute !important; inset: 0 !important; z-index: 2 !important;
+            display: flex !important; align-items: center !important; justify-content: center !important;
+            padding: 4px 12px !important;
+            background: rgba(22, 18, 39, 0.78) !important;
+            backdrop-filter: blur(7px) !important; -webkit-backdrop-filter: blur(7px) !important;
+            color: #e4ddff !important; -webkit-text-fill-color: #e4ddff !important;
+            text-shadow: none !important;
+            font: 800 11px/1.2 'JetBrains Mono', monospace !important; letter-spacing: .06em !important;
+            pointer-events: none !important;
         }
         #cw-comments .cw-spoiler[aria-expanded="false"]:hover {
-            background: #292247 !important; border-color: #b4a3ff !important;
+            border-color: #b4a3ff !important;
+        }
+        #cw-comments .cw-spoiler[aria-expanded="false"]:hover::after {
+            background: rgba(38, 30, 68, 0.84) !important; color: #ffffff !important; -webkit-text-fill-color: #ffffff !important;
         }
         #cw-comments .cw-spoiler[aria-expanded="true"] {
             background: #191629 !important; color: #ffffff !important; -webkit-text-fill-color: #ffffff !important;
-            border: 1.5px solid #6d4aff !important; font-family: 'DM Sans', sans-serif !important;
-            font-size: 14px !important; font-weight: 500 !important; letter-spacing: 0 !important;
+            text-shadow: none !important; user-select: text !important;
+            border: 1.5px solid #6d4aff !important;
         }
+        #cw-comments .cw-spoiler[aria-expanded="true"]::after { display: none !important; }
         #cw-comments .cw-spoiler[aria-expanded="true"]:empty::before {
             content: "(Empty spoiler)";
             font-style: italic; font-size: 12.5px; color: #9c95b8; -webkit-text-fill-color: #9c95b8;
@@ -7970,9 +8015,9 @@
             return (t ? t.nodeValue : a.textContent).replace(/\s+/g, ' ').trim();
         },
         series: (doc, box) => ((doc.querySelector('.chapter-info h1 a') || doc.querySelector('.chapter-info h1') || $('h1', box) || {}).textContent || document.title).trim(),
-        pages: (doc, url) => [...doc.querySelectorAll('img.imgholder')]
-            .map(i => i.currentSrc || i.getAttribute('src')).filter(u => u && !/\/img\//.test(u)).map(u => new URL(u, url).href),
-        framePages: doc => $$('img.imgholder', doc).filter(i => !/\/img\//.test(i.getAttribute('src') || '')),
+        pages: (doc, url) => pageMedia(doc)
+            .map(el => extractMediaUrl(el, url)).filter(Boolean),
+        framePages: doc => pageMedia(doc),
     };
 
     function setupSelect(box, A) {
@@ -8083,7 +8128,7 @@
                 tick();
             });
         }
-        const imgOk = i => i.complete && i.naturalWidth > 0;
+        const imgOk = i => i.tagName === 'VIDEO' ? !!(extractMediaUrl(i) && (i.readyState >= 1 || i.getAttribute('src') || i.querySelector('source[src]'))) : (i.complete && i.naturalWidth > 0);
         const framePages = doc => A.framePages(doc);
 
         function openFrame(url, ctl) {
@@ -8140,7 +8185,7 @@
                         else if (nudged && Date.now() - t0 > 20000) throw new Error(`page ${i + 1} would not load`);
                         await sleep(200);
                     }
-                    srcs[i] = img.currentSrc || img.src;
+                    srcs[i] = extractMediaUrl(img, url);
                     status(`downloading · page ${i + 1}/${n}`);
                     // grab it while the next page is scrolled into view
                     jobs.push((async () => {
@@ -8398,6 +8443,29 @@
         };
     }
 
+    function extractMediaUrl(el, baseUrl) {
+        if (!el) return '';
+        let raw = '';
+        if (el.tagName === 'VIDEO') {
+            const srcEl = el.querySelector('source[src], source[data-src]');
+            raw = el.dataset.mdSrc || el.currentSrc || el.getAttribute('src') || el.getAttribute('data-src') ||
+                (srcEl && (srcEl.getAttribute('src') || srcEl.getAttribute('data-src'))) || '';
+        } else {
+            raw = el.dataset.mdSrc || el.currentSrc || el.getAttribute('data-src') || el.getAttribute('src') || '';
+        }
+        raw = String(raw || '').trim();
+        if (!raw || raw.startsWith('data:') || /\/img\//.test(raw)) return '';
+        try { return new URL(raw, baseUrl || location.href).href; } catch (_) { return raw; }
+    }
+
+    function pageMedia(doc) {
+        const scope = doc || document;
+        return $$('img.imgholder, video.imgholder, .main-width video', scope).filter(el => {
+            if (el.closest('#md-eoc, #cw-comments, #discuscontainer, nav, header, footer')) return false;
+            return !!extractMediaUrl(el);
+        });
+    }
+
     function pageImages() {
         return $$('img.imgholder').filter(img => !/\/img\//.test(img.dataset.mdSrc || img.getAttribute('src') || ''));
     }
@@ -8446,17 +8514,25 @@
     const MIRRORS = [['demoniclibs.com', 'librarydm.com'], ['librarydm.com', 'demoniclibs.com']];
     const swapMirror = url => { for (const [a, b] of MIRRORS) if (url.includes(a)) return url.replace(a, b); return url; };
     function switchMirror() {
-        pageImages().forEach(img => {
-            const cur = img.dataset.mdSrc || img.getAttribute('src') || '';
+        pageMedia().forEach(el => {
+            const cur = extractMediaUrl(el);
+            if (!cur) return;
             const next = swapMirror(cur);
-            if (img.dataset.mdSrc) img.dataset.mdSrc = next;
-            const wrap = img.closest('.md-pg-wrap');
+            if (el.dataset.mdSrc) el.dataset.mdSrc = next;
+            if (el.tagName === 'VIDEO') {
+                const srcEl = el.querySelector('source[src]');
+                if (srcEl) srcEl.src = next;
+                else el.src = next;
+                try { el.load(); } catch (_) {}
+                return;
+            }
+            const wrap = el.closest('.md-pg-wrap');
             if (!wrap || wrap.dataset.mdState !== 'queued') {
                 if (wrap) wrap.dataset.mdState = 'loading';
-                img.src = next;
+                el.src = next;
             }
         });
-        toast('Switched image mirror');
+        toast('Switched media mirror');
     }
 
     /* ---------- .cbz export (ZIP "store", no compression: pages are already compressed) ---------- */
@@ -8509,8 +8585,10 @@
         if (u8[0] === 0x89 && s(1, 3) === 'PNG') return 'png';
         if (s(0, 3) === 'GIF') return 'gif';
         if (s(4, 8) === 'ftypavif') return 'avif';
-        const m = url.split('?')[0].match(/\.(webp|jpe?g|png|gif|avif)$/i);
-        return m ? m[1].toLowerCase().replace('jpeg', 'jpg') : 'webp';
+        if (s(4, 4) === 'ftyp') return 'mp4';
+        if (u8[0] === 0x1A && u8[1] === 0x45 && u8[2] === 0xDF && u8[3] === 0xA3) return 'webm';
+        const m = String(url || '').split('?')[0].match(/\.(webp|jpe?g|png|gif|avif|mp4|webm|m4v)$/i);
+        return m ? m[1].toLowerCase().replace('jpeg', 'jpg').replace('m4v', 'mp4') : 'webp';
     }
 
     const getGM = () =>
@@ -8568,9 +8646,37 @@
         }
         return null;
     }
+    async function videoToJpegPart(u8, ext) {
+        const mime = ext === 'webm' ? 'video/webm' : 'video/mp4';
+        const url = URL.createObjectURL(new Blob([u8], { type: mime }));
+        try {
+            const v = document.createElement('video');
+            v.muted = true; v.playsInline = true; v.preload = 'auto'; v.src = url;
+            await new Promise((res, rej) => {
+                const to = setTimeout(() => rej(new Error('video frame timeout')), 8000);
+                v.onloadeddata = () => { clearTimeout(to); res(); };
+                v.onerror = () => { clearTimeout(to); rej(new Error('video decode failed')); };
+            });
+            const vw = v.videoWidth || 800, vh = v.videoHeight || 1200;
+            const k = Math.min(1, 16000 / Math.max(vw, vh));
+            const c = document.createElement('canvas');
+            c.width = Math.max(1, Math.round(vw * k)); c.height = Math.max(1, Math.round(vh * k));
+            const x = c.getContext('2d');
+            x.fillStyle = '#000'; x.fillRect(0, 0, c.width, c.height); x.drawImage(v, 0, 0, c.width, c.height);
+            const W = c.width, H = c.height;
+            const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.88));
+            c.width = c.height = 1;
+            if (!blob) throw new Error('could not capture video frame');
+            return { blob, w: W, h: H, gray: false };
+        } finally {
+            URL.revokeObjectURL(url);
+        }
+    }
     async function toJpegPart(u8) {                      // -> { blob, w, h, gray } (blob keeps the bytes off the JS heap)
         const inf = jpegInfo(u8);
         if (inf && (inf.comps === 1 || inf.comps === 3) && inf.w && inf.h) return { blob: new Blob([u8]), w: inf.w, h: inf.h, gray: inf.comps === 1 };
+        const ext = sniffExt(u8, '');
+        if (ext === 'mp4' || ext === 'webm') return videoToJpegPart(u8, ext);
         const bmp = await createImageBitmap(new Blob([u8]));
         const k = Math.min(1, 16000 / Math.max(bmp.width, bmp.height));
         const c = document.createElement('canvas');
@@ -8627,7 +8733,7 @@
     }
 
     async function buildCbz(ctx, onProgress, ctl) {
-        const srcs = ctx.srcs || pageImages().map(i => i.dataset.mdSrc || i.currentSrc || i.src);
+        const srcs = ctx.srcs || pageMedia().map(el => extractMediaUrl(el)).filter(Boolean);
         if (!srcs.length) throw new Error('no pages found');
         const total = srcs.length, out = new Array(total);
         let next = 0, done = 0;
@@ -8646,8 +8752,19 @@
     function packCbz(ctx, out, srcs) {
         if (ctx.raw) return { raw: true, pages: out, srcs, label: ctx.label || 'Chapter ' + ctx.num, num: ctx.num, series: ctx.series };
         const total = srcs.length;
+        const exts = out.map((data, i) => sniffExt(data, srcs[i]));
+        const hasVideo = exts.some(e => e === 'mp4' || e === 'webm');
+        const [whole, frac] = (ctx.num || '0').split('.');
+        const baseName = `${safeName(ctx.series)} - Chapter ${whole.padStart(3, '0')}${frac ? '.' + frac : ''}`;
+
+        // Single-video animated chapter -> save the video file directly
+        if (total === 1 && hasVideo) {
+            const ext = exts[0];
+            return { blob: new Blob([out[0]], { type: ext === 'webm' ? 'video/webm' : 'video/mp4' }), filename: `${baseName}.${ext}` };
+        }
+
         const width = Math.max(3, String(total).length);
-        const entries = out.map((data, i) => ({ name: String(i + 1).padStart(width, '0') + '.' + sniffExt(data, srcs[i]), data }));
+        const entries = out.map((data, i) => ({ name: String(i + 1).padStart(width, '0') + '.' + exts[i], data }));
         const info =
             '<?xml version="1.0" encoding="utf-8"?>\n<ComicInfo xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">\n' +
             `  <Title>${xmlEsc(ctx.label || 'Chapter ' + ctx.num)}</Title>\n  <Series>${xmlEsc(ctx.series)}</Series>\n` +
@@ -8655,9 +8772,8 @@
             `  <Web>${xmlEsc(ctx.url || location.href)}</Web>\n  <PageCount>${total}</PageCount>\n  <LanguageISO>en</LanguageISO>\n</ComicInfo>\n`;
         entries.push({ name: 'ComicInfo.xml', data: new TextEncoder().encode(info) });
 
-        // "<Series> - Chapter 012.cbz": Mihon reads the chapter number from the name, and zero-padding keeps files sorted
-        const [whole, frac] = (ctx.num || '0').split('.');
-        const filename = `${safeName(ctx.series)} - Chapter ${whole.padStart(3, '0')}${frac ? '.' + frac : ''}.cbz`;
+        // Mixed image+video animated chapter -> .zip so OS/media tools open clips; image/GIF/WebP chapters -> .cbz
+        const filename = `${baseName}.${hasVideo ? 'zip' : 'cbz'}`;
         return { blob: makeZip(entries), filename };
     }
 
