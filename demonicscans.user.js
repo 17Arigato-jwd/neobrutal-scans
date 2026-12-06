@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         DemonicScans Neobrutalism + De-bloat
 // @namespace    https://github.com/17Arigato-jwd/neobrutal-scans
-// @version      2026-12-06.8
+// @version      2026-12-06.9
 // @description  Neobrutalist skin for DemonicScans (comic + novel sides): removes ads/popups/account UI/community links, comic<->novel switch, novel reader formatting, adds reader tools (zoom, background, .cbz download) and multi-chapter select + zip download.
 // @author       17Arigato-jwd
 // @homepageURL  https://github.com/17Arigato-jwd/neobrutal-scans
@@ -5097,6 +5097,7 @@
         html:not([data-md-theme="dark"]) #md-eoc .md-eoc-btn.primary { color: #000000 !important; }
         #md-eoc .md-eoc-btn:hover { transform: translate(-1px, -1px); box-shadow: 3px 3px 0 var(--bd); }
         #md-eoc .md-eoc-btn:active { transform: scale(0.96); }
+        html[data-md-eoc="off"] #md-eoc { display: none !important; }
         #md-eoc .md-eoc-comments { width: 100%; }
         #md-eoc .md-eoc-comments:empty { display: none; }
         #md-eoc #discuscontainer { width: 100% !important; margin: 0 !important; }
@@ -5123,23 +5124,39 @@
             #md-progress { width: 4px; right: 3px; }
             #md-progress[data-side="left"] { left: 3px; right: auto; }
             #md-eoc {
-                width: calc(100% - 16px) !important; margin: 22px auto 88px !important; padding: 0 !important;
+                width: calc(100% - 14px) !important; margin: 18px auto 84px !important; padding: 0 !important;
                 border-radius: 14px !important;
             }
             #md-eoc .md-eoc-bg { border-radius: calc(14px - var(--bw)) !important; }
-            html #md-eoc > .md-eoc-inner { gap: 12px !important; padding: 18px 14px 18px !important; }
-            html #md-eoc .md-eoc-top { gap: 8px !important; }
-            html #md-eoc .md-eoc-pill, html #md-eoc .md-eoc-acts { height: 38px !important; }
-            html #md-eoc .md-eoc-pill { padding: 0 11px 0 4px !important; font-size: 11px !important; }
-            #md-eoc .md-eoc-ava { width: 28px; height: 28px; flex-basis: 28px; }
-            #md-eoc .md-eoc-act-btn { height: 30px; padding: 0 9px; font-size: 10.5px; }
-            #md-eoc .md-eoc-banner { min-height: 220px; padding: 8px 0 4px; }
-            #md-eoc .md-eoc-artwrap { width: min(200px, 62vw); }
-            #md-eoc .md-eoc-btxt { margin-top: -42px; }
-            #md-eoc .md-eoc-btxt { padding: 14px 14px 14px; }
-            #md-eoc .md-eoc-bar { padding: 12px; flex-direction: column; align-items: stretch; gap: 10px; }
-            #md-eoc .md-eoc-nav { width: 100%; display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); }
-            #md-eoc .md-eoc-btn { min-height: 46px; width: 100%; box-sizing: border-box; }
+            html #md-eoc > .md-eoc-inner { gap: 12px !important; padding: 14px 12px 14px !important; }
+            html #md-eoc .md-eoc-top { flex-wrap: nowrap !important; justify-content: space-between !important; gap: 6px !important; }
+            html #md-eoc .md-eoc-pill, html #md-eoc .md-eoc-acts { height: 34px !important; border-width: 2px !important; }
+            html #md-eoc .md-eoc-pill { padding: 0 10px 0 3px !important; gap: 6px !important; font-size: 10.5px !important; letter-spacing: .03em !important; min-width: 0; }
+            html #md-eoc .md-eoc-pill > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+            #md-eoc .md-eoc-ava { width: 24px !important; height: 24px !important; flex-basis: 24px !important; }
+            html #md-eoc .md-eoc-acts { padding: 0 4px !important; gap: 4px !important; flex: 0 0 auto; }
+            #md-eoc .md-eoc-act-btn { height: 26px !important; padding: 0 8px !important; gap: 4px !important; font-size: 10px !important; }
+            #md-eoc .md-eoc-act-btn svg { width: 13px; height: 13px; }
+            #md-eoc .md-eoc-banner { min-height: 0 !important; padding: 4px 0 0 !important; }
+            #md-eoc .md-eoc-artwrap { width: min(172px, 48vw) !important; }
+            #md-eoc .md-eoc-btxt { margin-top: -32px !important; padding: 0 6px 2px !important; gap: 6px !important; }
+            #md-eoc .md-eoc-btxt h2 { font-size: clamp(16px, 4.5vw, 20px) !important; line-height: 1.2 !important; }
+            #md-eoc .md-eoc-chap-tag { font-size: 10.5px !important; padding: 2px 9px !important; }
+            #md-eoc .md-eoc-bar { padding: 12px !important; flex-direction: column !important; align-items: stretch !important; gap: 10px !important; border-radius: 10px !important; }
+            #md-eoc .md-eoc-status { flex: 0 0 auto !important; gap: 2px !important; }
+            #md-eoc .md-eoc-status strong { font-size: 14px !important; }
+            #md-eoc .md-eoc-status span { font-size: 11px !important; }
+            #md-eoc .md-eoc-nav { width: 100%; display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; }
+            #md-eoc .md-eoc-btn { min-height: 42px !important; padding: 0 12px !important; font-size: 12px !important; width: 100%; box-sizing: border-box; }
+            #md-eoc #cw-comments .widget-head { padding: 12px !important; }
+            #md-eoc #cw-comments #cw-title { font-size: 17px !important; }
+            #md-eoc #cw-comments .discussion-toolbar { padding: 10px 12px !important; gap: 8px !important; }
+            #md-eoc #cw-comments #cw-list { padding: 10px !important; gap: 8px !important; }
+            #md-eoc #cw-comments .comment-main { padding: 10px 11px !important; gap: 9px !important; }
+        }
+        @media (max-width: 420px) {
+            #md-eoc .md-eoc-act-btn[data-eoc="share"] span { display: none !important; }
+            #md-eoc .md-eoc-act-btn[data-eoc="share"] { width: 26px !important; padding: 0 !important; justify-content: center !important; }
         }
 
         /* =================================================================
@@ -8766,6 +8783,15 @@
         if (curEl) requestAnimationFrame(() => curEl.scrollIntoView({ block: 'center' }));
     }
 
+    function applyEocVisibility(hidden) {
+        const off = !!hidden;
+        store.set('eocHidden', off);
+        root.dataset.mdEoc = off ? 'off' : 'on';
+        const rbComm = $('#md-rbar [data-k="comments"]');
+        const cw = document.getElementById('cw-comments');
+        if (rbComm) rbComm.style.display = (off || (cw && cw.hasAttribute('data-md-empty'))) ? 'none' : '';
+    }
+
     function openSettingsModal() {
         let wrap = document.getElementById('md-settings-modal');
         if (!wrap) {
@@ -8779,6 +8805,7 @@
             const curTheme = root.dataset.mdTheme || 'dark';
             const speed = Number(store.get('autoScrollSpeed', 150)) || 150;
             const progSide = store.get('progSide', 'right');
+            const eocHidden = !!store.get('eocHidden', false);
             wrap.innerHTML = `<div class="md-modal" role="dialog" aria-label="Reader Settings">
                 <div class="md-modal-hd">
                     <h3>Reader Settings</h3>
@@ -8807,6 +8834,13 @@
                             <button type="button" data-v="off" class="${progSide === 'off' ? 'active' : ''}">Off</button>
                         </div>
                     </div>
+                    <div class="md-set-sec">
+                        <span class="md-set-lbl">End-of-Chapter Card</span>
+                        <div class="md-seg" data-g="eoc">
+                            <button type="button" data-v="show" class="${!eocHidden ? 'active' : ''}">Show</button>
+                            <button type="button" data-v="hide" class="${eocHidden ? 'active' : ''}">Hide</button>
+                        </div>
+                    </div>
                 </div>
             </div>`;
             $('.md-modal-close', wrap).addEventListener('click', () => wrap.classList.remove('open'));
@@ -8821,10 +8855,14 @@
             };
             spInp.addEventListener('input', syncSpeed);
             spInp.addEventListener('change', syncSpeed);
-            $$('[data-g="prog"] button', wrap).forEach(b => b.addEventListener('click', () => {
+            $('[data-g="prog"] button', wrap).forEach(b => b.addEventListener('click', () => {
                 store.set('progSide', b.dataset.v);
                 const rail = document.getElementById('md-progress');
                 if (rail && rail.__update) rail.__update();
+                render();
+            }));
+            $('[data-g="eoc"] button', wrap).forEach(b => b.addEventListener('click', () => {
+                applyEocVisibility(b.dataset.v === 'hide');
                 render();
             }));
         };
@@ -9052,6 +9090,7 @@
         let cover = covers[slug] || (histHit && histHit.cover) || (novMeta && novMeta.cover) || '';
 
         const wrap = document.createElement('div');
+        applyEocVisibility(store.get('eocHidden', false));
         wrap.id = 'md-eoc';
         wrap.setAttribute('role', 'region');
         wrap.setAttribute('aria-label', 'End of chapter');
@@ -9590,7 +9629,7 @@
         const discCenter = disc && disc.parentElement && disc.parentElement.tagName === 'CENTER' ? disc.parentElement : null;
         if (discCenter) discCenter.toggleAttribute('data-md-empty', hideEmpty);
         const rbComm = $('#md-rbar [data-k="comments"]');
-        if (rbComm) rbComm.style.display = hideEmpty ? 'none' : '';
+        if (rbComm) rbComm.style.display = (hideEmpty || root.dataset.mdEoc === 'off') ? 'none' : '';
     }
 
     let faviconDone = false;
