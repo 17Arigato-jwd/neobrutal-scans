@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         DemonicScans Neobrutalism + De-bloat
 // @namespace    https://github.com/17Arigato-jwd/neobrutal-scans
-// @version      2026-12-06.1
+// @version      2026-12-06.2
 // @description  Neobrutalist skin for DemonicScans (comic + novel sides): removes ads/popups/account UI/community links, comic<->novel switch, novel reader formatting, adds reader tools (zoom, background, .cbz download) and multi-chapter select + zip download.
 // @author       17Arigato-jwd
 // @homepageURL  https://github.com/17Arigato-jwd/neobrutal-scans
@@ -3485,19 +3485,23 @@
         }
         .md-lib-bkp-btn { margin-inline-start: auto; }
         .md-modal-close {
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            width: 32px;
-            height: 32px;
-            flex-shrink: 0;
-            border-radius: 8px;
-            border: 2px solid var(--bd);
+            display: inline-flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+            width: 34px !important;
+            height: 34px !important;
+            min-width: 34px !important;
+            min-height: 34px !important;
+            padding: 0 !important;
+            flex-shrink: 0 !important;
+            border-radius: 8px !important;
+            border: 2px solid var(--bd) !important;
             background: var(--card) !important;
             color: var(--ink) !important;
-            box-shadow: var(--sh-sm);
-            cursor: pointer;
+            box-shadow: var(--sh-sm) !important;
+            cursor: pointer !important;
         }
+        .md-modal-close svg { width: 16px !important; height: 16px !important; flex: none !important; display: block !important; }
         .md-modal-close:hover { background: var(--yellow) !important; color: #000 !important; }
         .md-modal-bd {
             padding: 16px;
@@ -4965,38 +4969,40 @@
             box-shadow: var(--sh-sm); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
         }
         #md-eoc .md-eoc-act-btn {
-            display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 11px;
-            border-radius: 999px; border: 2px solid var(--bd); background: rgba(255,255,255,0.12); color: #fff;
-            font: 800 11.5px/1 'DM Sans', sans-serif; text-transform: uppercase; letter-spacing: .04em;
+            display: inline-flex !important; align-items: center !important; gap: 6px !important;
+            height: 32px !important; padding: 0 12px !important; margin: 0 !important;
+            border-radius: 999px !important; border: 2px solid var(--bd) !important; box-shadow: none !important;
+            background: rgba(255,255,255,0.12) !important; color: #ffffff !important;
+            font: 800 11.5px/1 'DM Sans', sans-serif !important; text-transform: uppercase; letter-spacing: .04em;
             cursor: pointer; transition: transform .12s ease, background-color .14s ease, color .14s ease;
         }
         #md-eoc .md-eoc-act-btn svg { width: 15px; height: 15px; flex: none; }
-        #md-eoc .md-eoc-act-btn:hover { background: var(--yellow); color: #000; }
-        #md-eoc .md-eoc-act-btn.is-saved { background: var(--lime); color: #fff; }
+        #md-eoc .md-eoc-act-btn:hover { background: var(--yellow) !important; color: #000000 !important; }
+        #md-eoc .md-eoc-act-btn.is-saved { background: var(--lime) !important; color: #ffffff !important; }
         #md-eoc .md-eoc-act-btn:active { transform: scale(0.96); }
         #md-eoc .md-eoc-banner {
-            position: relative; width: 100%; aspect-ratio: 16 / 9; max-height: 360px;
-            border: var(--bw) solid var(--bd); border-radius: 14px; box-shadow: var(--sh-sm);
-            overflow: hidden; background: rgba(0,0,0,0.35);
-            display: flex; align-items: flex-end; justify-content: center;
+            position: relative; width: 100%; min-height: 290px; padding: 12px 0 8px;
+            border: 0 !important; box-shadow: none !important; background: transparent !important;
+            display: flex; flex-direction: column; align-items: center; justify-content: flex-end;
+            overflow: hidden;
         }
-        #md-eoc .md-eoc-banner img {
-            position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 22%;
+        #md-eoc .md-eoc-artwrap {
+            position: relative; width: min(260px, 68vw); aspect-ratio: 2 / 3;
+            display: flex; align-items: flex-end; justify-content: center;
+            -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 58%, transparent 100%);
+            mask-image: linear-gradient(to bottom, #000 0%, #000 58%, transparent 100%);
+            pointer-events: none;
+        }
+        #md-eoc .md-eoc-artwrap img {
+            width: 100%; height: 100%; object-fit: cover; object-position: top center;
+            border-radius: 14px; border: 0 !important; box-shadow: none !important;
             display: block; opacity: 0; transition: opacity .35s ease;
         }
-        #md-eoc .md-eoc-banner img.is-ready { opacity: 1; }
-        #md-eoc .md-eoc-banner::after {
-            content: ""; position: absolute; inset: 0; pointer-events: none;
-            background: linear-gradient(to top,
-                rgba(var(--eoc-dr), var(--eoc-dg), var(--eoc-db), 0.98) 0%,
-                rgba(var(--eoc-r), var(--eoc-g), var(--eoc-b), 0.62) 44%,
-                rgba(var(--eoc-r), var(--eoc-g), var(--eoc-b), 0.12) 78%,
-                transparent 100%);
-        }
+        #md-eoc .md-eoc-artwrap img.is-ready { opacity: 1; }
         #md-eoc .md-eoc-btxt {
-            position: relative; z-index: 2; width: 100%; padding: 20px 22px 18px;
+            position: relative; z-index: 2; width: 100%; margin-top: -54px; padding: 0 18px 4px;
             text-align: center; box-sizing: border-box;
-            display: flex; flex-direction: column; align-items: center; gap: 7px;
+            display: flex; flex-direction: column; align-items: center; gap: 8px;
         }
         #md-eoc .md-eoc-btxt h2 {
             margin: 0; font: 900 clamp(20px, 3vw, 30px)/1.14 'DM Sans', sans-serif;
@@ -5069,7 +5075,9 @@
             #md-eoc .md-eoc-pill { min-height: 36px; padding: 3px 11px 3px 4px; font-size: 11px; }
             #md-eoc .md-eoc-ava { width: 28px; height: 28px; flex-basis: 28px; }
             #md-eoc .md-eoc-act-btn { height: 30px; padding: 0 9px; font-size: 10.5px; }
-            #md-eoc .md-eoc-banner { aspect-ratio: 4 / 3; max-height: 250px; border-radius: 12px; }
+            #md-eoc .md-eoc-banner { min-height: 220px; padding: 8px 0 4px; }
+            #md-eoc .md-eoc-artwrap { width: min(200px, 62vw); }
+            #md-eoc .md-eoc-btxt { margin-top: -42px; }
             #md-eoc .md-eoc-btxt { padding: 14px 14px 14px; }
             #md-eoc .md-eoc-bar { padding: 12px; flex-direction: column; align-items: stretch; gap: 10px; }
             #md-eoc .md-eoc-nav { width: 100%; display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); }
@@ -5330,6 +5338,10 @@
             background: #191629 !important; color: #ffffff !important; -webkit-text-fill-color: #ffffff !important;
             border: 1.5px solid #6d4aff !important; font-family: 'DM Sans', sans-serif !important;
             font-size: 14px !important; font-weight: 500 !important; letter-spacing: 0 !important;
+        }
+        #cw-comments .cw-spoiler[aria-expanded="true"]:empty::before {
+            content: "(Empty spoiler)";
+            font-style: italic; font-size: 12.5px; color: #9c95b8; -webkit-text-fill-color: #9c95b8;
         }
         #cw-comments .widget-footer { background: #0d0c14 !important; border-top: 2px solid #242038 !important; }
         #cw-comments .widget-footer p { color: #a9a3c4 !important; }
@@ -8941,7 +8953,7 @@
             (c.prev ? `<a class="md-eoc-btn" href="${escA(c.prev)}">${ICON.prev}<span>Previous</span></a>` : '') +
             (hasNext
                 ? `<a class="md-eoc-btn primary" href="${escA(c.next)}"><span>Next Chapter</span>${ICON.next}</a>`
-                : `<a class="md-eoc-btn primary" href="${escA(seriesUrl)}">${ICON.list}<span>Series Page</span></a>`);
+                : `<button type="button" class="md-eoc-btn primary" data-eoc="chapters">${ICON.list}<span>Chapters</span></button>`);
 
         wrap.innerHTML = `
             <div class="md-eoc-bg" aria-hidden="true"><img alt="" decoding="async"></div>
@@ -8957,7 +8969,7 @@
                     </div>
                 </div>
                 <div class="md-eoc-banner">
-                    <img alt="${escA(seriesTitle)}" decoding="async">
+                    <div class="md-eoc-artwrap"><img alt="${escA(seriesTitle)}" decoding="async"></div>
                     <div class="md-eoc-btxt">
                         <h2>${esc(seriesTitle)}</h2>
                         <span class="md-eoc-chap-tag">${esc(chapLabel)}</span>
@@ -8991,24 +9003,26 @@
             else document.body.appendChild(wrap);
         }
 
-        // Apply cover image + dominant color tint (from cache or lazy fetch from series page)
+        // Apply cover image + dominant color tint; also upgrade to full-res cover from series page
+        const cleanCoverUrl = u => String(u || '').replace(/-\d+x\d+(?=\.[a-z]+($|\?))/i, '').replace(/([_-])thumb(?=\.[a-z]+($|\?))/i, '');
         const applyArt = url => {
             if (!url) return;
+            const hi = cleanCoverUrl(url);
             const bgImg = $('.md-eoc-bg img', wrap);
-            const bnImg = $('.md-eoc-banner img', wrap);
+            const bnImg = $('.md-eoc-artwrap img', wrap);
             const ava = $('.md-eoc-ava', wrap);
             [bgImg, bnImg].forEach(im => {
                 if (!im) return;
                 im.onload = () => im.classList.add('is-ready');
-                im.src = url;
+                im.onerror = () => { if (im.src !== url) im.src = url; };
+                im.src = hi;
                 if (im.complete && im.naturalWidth > 0) im.classList.add('is-ready');
             });
-            if (ava) ava.innerHTML = `<img src="${escA(url)}" alt="">`;
-            sampleCoverTint(url, wrap);
+            if (ava) ava.innerHTML = `<img src="${escA(hi)}" alt="">`;
+            sampleCoverTint(hi, wrap);
         };
-        if (cover) {
-            applyArt(cover);
-        } else if (seriesUrl && /^https?:|^\/(manga|title|novel)\//i.test(seriesUrl)) {
+        if (cover) applyArt(cover);
+        if (seriesUrl && /^https?:|^\/(manga|title|novel)\//i.test(seriesUrl)) {
             fetch(seriesUrl, { credentials: 'same-origin' })
                 .then(r => (r.ok ? r.text() : ''))
                 .then(html => {
@@ -9017,13 +9031,15 @@
                     const im = doc.querySelector('#manga-info-container img, #manga-page img');
                     const og = doc.querySelector('meta[property="og:image"]');
                     const found = (im && (im.getAttribute('data-src') || im.getAttribute('src'))) || (og && og.content) || '';
-                    if (found && !found.startsWith('data:')) {
+                    if (found && !found.startsWith('data:') && found !== cover) {
                         cover = found;
                         if (slug) saveCover(slug, found);
                         applyArt(found);
                     }
                 }).catch(() => {});
         }
+        const chBtn = $('[data-eoc="chapters"]', wrap);
+        if (chBtn) chBtn.addEventListener('click', () => toggleChapterModal());
 
         // Library toggle & Share copy button
         const libBtn = $('[data-eoc="lib"]', wrap);
