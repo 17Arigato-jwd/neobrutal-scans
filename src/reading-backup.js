@@ -33,7 +33,10 @@ const readingBackup = (() => {
                 })),
             };
         });
-        return readingImport.preview({ manga, categories: [...categories].map(([name, order]) => ({ name, order })) }, site, origin, links);
+        const res = readingImport.preview({ manga, categories: [...categories].map(([name, order]) => ({ name, order })) }, site, origin, links);
+        if (data.chapterBookmarks && typeof data.chapterBookmarks === 'object') res.chapterBookmarks = data.chapterBookmarks;
+        if (data.starredComments && typeof data.starredComments === 'object') res.starredComments = data.starredComments;
+        return res;
     }
 
     async function read(file, site, origin, links) {
@@ -62,7 +65,14 @@ const readingBackup = (() => {
         ] : entries;
         const data = { format, version: 1, site, entries: records };
         const validated = plan(data, site, origin, []).entries;
-        const payload = JSON.stringify({ ...data, entries: readingImport.merge([], validated) });
+        const out = { ...data, entries: readingImport.merge([], validated) };
+        try {
+            const bm = JSON.parse((get && get('md-chap-bookmarks')) ?? 'null');
+            if (bm && typeof bm === 'object' && Object.keys(bm).length) out.chapterBookmarks = bm;
+            const sc = JSON.parse((get && get('md-starred-comments')) ?? 'null');
+            if (sc && typeof sc === 'object' && Object.keys(sc).length) out.starredComments = sc;
+        } catch (_) {}
+        const payload = JSON.stringify(out);
         const file = new Blob([payload], { type: 'application/json' });
         if (file.size > maxBytes) throw new Error('The reading backup exceeds 16 MiB.');
         return file;

@@ -460,18 +460,26 @@ function mountReadingImport(siteName) {
             if (current !== selection || !active || !host.isConnected) return;
             view('review');
             pending = preview;
-            const { entries, other, unmatched, unmatchedChapters } = pending;
+            const { entries, other, unmatched, unmatchedChapters, chapterBookmarks, starredComments } = pending;
+            const bmCount = chapterBookmarks ? Object.keys(chapterBookmarks).length : 0;
+            const scCount = starredComments ? Object.values(starredComments).reduce((n, g) => n + (g && typeof g === 'object' ? Object.keys(g).length : 0), 0) : 0;
+            const hasExtras = bmCount > 0 || scCount > 0;
             const count = entries.length + (entries.length === 1 ? ' title' : ' titles');
-            title.textContent = count + ' ready for ' + names[siteName];
-            apply.textContent = 'Import ' + count;
+            title.textContent = (entries.length ? count : 'Backup data') + ' ready for ' + names[siteName];
+            apply.textContent = entries.length ? ('Import ' + count) : 'Import backup';
             status.classList.remove('is-loading');
-            status.textContent = [other && other + ' from other or unknown sources skipped',
-                unmatched && unmatched + ' unmatched titles', unmatchedChapters && unmatchedChapters + ' unmatched chapters'].filter(Boolean).join(' · ');
+            status.textContent = [
+                bmCount && (bmCount + ' bookmarked ' + (bmCount === 1 ? 'chapter' : 'chapters')),
+                scCount && (scCount + ' starred ' + (scCount === 1 ? 'comment' : 'comments')),
+                other && other + ' from other or unknown sources skipped',
+                unmatched && unmatched + ' unmatched titles',
+                unmatchedChapters && unmatchedChapters + ' unmatched chapters'
+            ].filter(Boolean).join(' · ');
             render(results, entries);
             catalog.hidden = !entries.length;
             catalog.open = false;
             summary.textContent = 'Preview titles (' + entries.length + ')';
-            apply.hidden = !entries.length;
+            apply.hidden = !entries.length && !hasExtras;
         } catch (error) {
             if (current === selection && active) setStatus('Could not open backup. ' + error.message);
         }
@@ -481,7 +489,8 @@ function mountReadingImport(siteName) {
         try {
             const entries = readingImport.merge(load(), pending.entries);
             const changes = nativeReadingImport.updates(siteName, pending.entries, location.origin,
-                name => localStorage.getItem(name));
+                name => localStorage.getItem(name),
+                { chapterBookmarks: pending.chapterBookmarks, starredComments: pending.starredComments });
             changes.set(key, entries);
             nativeReadingImport.save(localStorage, changes);
             refreshControls?.();

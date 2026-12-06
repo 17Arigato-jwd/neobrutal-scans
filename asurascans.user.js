@@ -431,7 +431,7 @@
                 .sort((a, b) => (b.updatedAt ?? Infinity) - (a.updatedAt ?? Infinity)).slice(0, limit);
         }
 
-        function updates(site, entries, origin, get) {
+        function updates(site, entries, origin, get, extras) {
             const changes = new Map();
             function read(key, fallback, legacyKey) {
                 const value = get(key) ?? (legacyKey ? get(legacyKey) : null);
@@ -494,6 +494,61 @@
                 }
                 if (libraryChanged) changes.set(libraryKey, library);
                 if (history !== oldHistory) changes.set(historyKey, history);
+                // Merge chapter bookmarks (from extras.chapterBookmarks and entry chapters with bookmark: true)
+                const bmKey = 'md-chap-bookmarks';
+                const bmMap = read(bmKey, {});
+                let bmChanged = false;
+                const addBm = rec => {
+                    if (!rec || !rec.key || !rec.url) return;
+                    const k = String(rec.key).replace(/\/+$/, '').toLowerCase();
+                    if (!k) return;
+                    const prev = bmMap[k];
+                    if (prev && (prev.savedAt || 0) >= (rec.savedAt || 0)) return;
+                    bmMap[k] = {
+                        key: k,
+                        url: rec.url,
+                        seriesSlug: rec.seriesSlug || '',
+                        seriesTitle: rec.seriesTitle || '',
+                        seriesUrl: rec.seriesUrl || '',
+                        chapLabel: rec.chapLabel || 'Chapter',
+                        cover: rec.cover || (prev && prev.cover) || '',
+                        savedAt: rec.savedAt || Date.now(),
+                    };
+                    bmChanged = true;
+                };
+                if (extras && extras.chapterBookmarks && typeof extras.chapterBookmarks === 'object') {
+                    for (const rec of Object.values(extras.chapterBookmarks)) addBm(rec);
+                }
+                for (const entry of entries) {
+                    const slug = entry.key.toLowerCase();
+                    const sUrl = new URL(site === 'mangaread' ? entry.url + '/' : entry.url, origin).href;
+                    for (const ch of (entry.chapters || [])) {
+                        if (!ch.bookmark || !ch.url) continue;
+                        const cUrl = new URL(ch.url, origin).href;
+                        const k = new URL(cUrl).pathname.replace(/\/+$/, '').toLowerCase();
+                        addBm({ key: k, url: cUrl, seriesSlug: slug, seriesTitle: entry.title, seriesUrl: sUrl, chapLabel: ch.name || 'Chapter', savedAt: ch.lastRead || Date.now() });
+                    }
+                }
+                if (bmChanged) changes.set(bmKey, bmMap);
+                // Merge starred comments (keyed individually per pageKey and comment id)
+                if (extras && extras.starredComments && typeof extras.starredComments === 'object') {
+                    const scKey = 'md-starred-comments';
+                    const scMap = read(scKey, {});
+                    let scChanged = false;
+                    for (const [pageKey, group] of Object.entries(extras.starredComments)) {
+                        if (!pageKey || !group || typeof group !== 'object') continue;
+                        const pk = String(pageKey).replace(/\/+$/, '').toLowerCase();
+                        if (!scMap[pk] || typeof scMap[pk] !== 'object') scMap[pk] = {};
+                        for (const [cid, item] of Object.entries(group)) {
+                            if (!cid || !item || typeof item !== 'object') continue;
+                            const prev = scMap[pk][cid];
+                            if (prev && (prev.starredAt || 0) >= (item.starredAt || 0)) continue;
+                            scMap[pk][cid] = { ...item, id: cid, pageKey: pk };
+                            scChanged = true;
+                        }
+                    }
+                    if (scChanged) changes.set(scKey, scMap);
+                }
             }
             return changes;
         }
@@ -531,6 +586,22 @@
                 entry.chapters.push({ url, name: comix ? item.label : item.chapterLabel,
                     page: comix ? Math.max(0, (item.page || 1) - 1) : item.page || 0, read: !!item.read,
                     pct: comix ? 0 : item.pct, lastRead: item.updatedAt || 1 });
+            }
+            if (!comix) {
+                const bmMap = JSON.parse(get('md-chap-bookmarks') ?? 'null');
+                if (bmMap && typeof bmMap === 'object') {
+                    for (const bm of Object.values(bmMap)) {
+                        if (!bm || !bm.url) continue;
+                        const sPath = localPath(bm.seriesUrl || (bm.seriesSlug ? '/manga/' + bm.seriesSlug : ''));
+                        const cPath = localPath(bm.url);
+                        if (!sPath || !cPath) continue;
+                        const entry = series(sPath, bm.seriesTitle || bm.seriesSlug || sPath, 0);
+                        if (!entry) continue;
+                        const existing = entry.chapters.find(ch => ch.url.toLowerCase() === cPath.toLowerCase());
+                        if (existing) existing.bookmark = true;
+                        else entry.chapters.push({ url: cPath, name: bm.chapLabel || 'Chapter', page: 0, read: false, bookmark: true, lastRead: bm.savedAt || 0 });
+                    }
+                }
             }
             return [...entries.values()];
         }
@@ -592,7 +663,10 @@
                     })),
                 };
             });
-            return readingImport.preview({ manga, categories: [...categories].map(([name, order]) => ({ name, order })) }, site, origin, links);
+            const res = readingImport.preview({ manga, categories: [...categories].map(([name, order]) => ({ name, order })) }, site, origin, links);
+            if (data.chapterBookmarks && typeof data.chapterBookmarks === 'object') res.chapterBookmarks = data.chapterBookmarks;
+            if (data.starredComments && typeof data.starredComments === 'object') res.starredComments = data.starredComments;
+            return res;
         }
 
         async function read(file, site, origin, links) {
@@ -621,7 +695,14 @@
             ] : entries;
             const data = { format, version: 1, site, entries: records };
             const validated = plan(data, site, origin, []).entries;
-            const payload = JSON.stringify({ ...data, entries: readingImport.merge([], validated) });
+            const out = { ...data, entries: readingImport.merge([], validated) };
+            try {
+                const bm = JSON.parse((get && get('md-chap-bookmarks')) ?? 'null');
+                if (bm && typeof bm === 'object' && Object.keys(bm).length) out.chapterBookmarks = bm;
+                const sc = JSON.parse((get && get('md-starred-comments')) ?? 'null');
+                if (sc && typeof sc === 'object' && Object.keys(sc).length) out.starredComments = sc;
+            } catch (_) {}
+            const payload = JSON.stringify(out);
             const file = new Blob([payload], { type: 'application/json' });
             if (file.size > maxBytes) throw new Error('The reading backup exceeds 16 MiB.');
             return file;
@@ -1257,18 +1338,26 @@
                 if (current !== selection || !active || !host.isConnected) return;
                 view('review');
                 pending = preview;
-                const { entries, other, unmatched, unmatchedChapters } = pending;
+                const { entries, other, unmatched, unmatchedChapters, chapterBookmarks, starredComments } = pending;
+                const bmCount = chapterBookmarks ? Object.keys(chapterBookmarks).length : 0;
+                const scCount = starredComments ? Object.values(starredComments).reduce((n, g) => n + (g && typeof g === 'object' ? Object.keys(g).length : 0), 0) : 0;
+                const hasExtras = bmCount > 0 || scCount > 0;
                 const count = entries.length + (entries.length === 1 ? ' title' : ' titles');
-                title.textContent = count + ' ready for ' + names[siteName];
-                apply.textContent = 'Import ' + count;
+                title.textContent = (entries.length ? count : 'Backup data') + ' ready for ' + names[siteName];
+                apply.textContent = entries.length ? ('Import ' + count) : 'Import backup';
                 status.classList.remove('is-loading');
-                status.textContent = [other && other + ' from other or unknown sources skipped',
-                    unmatched && unmatched + ' unmatched titles', unmatchedChapters && unmatchedChapters + ' unmatched chapters'].filter(Boolean).join(' · ');
+                status.textContent = [
+                    bmCount && (bmCount + ' bookmarked ' + (bmCount === 1 ? 'chapter' : 'chapters')),
+                    scCount && (scCount + ' starred ' + (scCount === 1 ? 'comment' : 'comments')),
+                    other && other + ' from other or unknown sources skipped',
+                    unmatched && unmatched + ' unmatched titles',
+                    unmatchedChapters && unmatchedChapters + ' unmatched chapters'
+                ].filter(Boolean).join(' · ');
                 render(results, entries);
                 catalog.hidden = !entries.length;
                 catalog.open = false;
                 summary.textContent = 'Preview titles (' + entries.length + ')';
-                apply.hidden = !entries.length;
+                apply.hidden = !entries.length && !hasExtras;
             } catch (error) {
                 if (current === selection && active) setStatus('Could not open backup. ' + error.message);
             }
@@ -1278,7 +1367,8 @@
             try {
                 const entries = readingImport.merge(load(), pending.entries);
                 const changes = nativeReadingImport.updates(siteName, pending.entries, location.origin,
-                    name => localStorage.getItem(name));
+                    name => localStorage.getItem(name),
+                    { chapterBookmarks: pending.chapterBookmarks, starredComments: pending.starredComments });
                 changes.set(key, entries);
                 nativeReadingImport.save(localStorage, changes);
                 refreshControls?.();

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         DemonicScans Neobrutalism + De-bloat
 // @namespace    https://github.com/17Arigato-jwd/neobrutal-scans
-// @version      2026-12-06.18
+// @version      2026-12-06.19
 // @description  Neobrutalist skin for DemonicScans (comic + novel sides): removes ads/popups/account UI/community links, comic<->novel switch, novel reader formatting, adds reader tools (zoom, background, .cbz download) and multi-chapter select + zip download.
 // @author       17Arigato-jwd
 // @homepageURL  https://github.com/17Arigato-jwd/neobrutal-scans
@@ -443,7 +443,7 @@
                 .sort((a, b) => (b.updatedAt ?? Infinity) - (a.updatedAt ?? Infinity)).slice(0, limit);
         }
 
-        function updates(site, entries, origin, get) {
+        function updates(site, entries, origin, get, extras) {
             const changes = new Map();
             function read(key, fallback, legacyKey) {
                 const value = get(key) ?? (legacyKey ? get(legacyKey) : null);
@@ -506,6 +506,61 @@
                 }
                 if (libraryChanged) changes.set(libraryKey, library);
                 if (history !== oldHistory) changes.set(historyKey, history);
+                // Merge chapter bookmarks (from extras.chapterBookmarks and entry chapters with bookmark: true)
+                const bmKey = 'md-chap-bookmarks';
+                const bmMap = read(bmKey, {});
+                let bmChanged = false;
+                const addBm = rec => {
+                    if (!rec || !rec.key || !rec.url) return;
+                    const k = String(rec.key).replace(/\/+$/, '').toLowerCase();
+                    if (!k) return;
+                    const prev = bmMap[k];
+                    if (prev && (prev.savedAt || 0) >= (rec.savedAt || 0)) return;
+                    bmMap[k] = {
+                        key: k,
+                        url: rec.url,
+                        seriesSlug: rec.seriesSlug || '',
+                        seriesTitle: rec.seriesTitle || '',
+                        seriesUrl: rec.seriesUrl || '',
+                        chapLabel: rec.chapLabel || 'Chapter',
+                        cover: rec.cover || (prev && prev.cover) || '',
+                        savedAt: rec.savedAt || Date.now(),
+                    };
+                    bmChanged = true;
+                };
+                if (extras && extras.chapterBookmarks && typeof extras.chapterBookmarks === 'object') {
+                    for (const rec of Object.values(extras.chapterBookmarks)) addBm(rec);
+                }
+                for (const entry of entries) {
+                    const slug = entry.key.toLowerCase();
+                    const sUrl = new URL(site === 'mangaread' ? entry.url + '/' : entry.url, origin).href;
+                    for (const ch of (entry.chapters || [])) {
+                        if (!ch.bookmark || !ch.url) continue;
+                        const cUrl = new URL(ch.url, origin).href;
+                        const k = new URL(cUrl).pathname.replace(/\/+$/, '').toLowerCase();
+                        addBm({ key: k, url: cUrl, seriesSlug: slug, seriesTitle: entry.title, seriesUrl: sUrl, chapLabel: ch.name || 'Chapter', savedAt: ch.lastRead || Date.now() });
+                    }
+                }
+                if (bmChanged) changes.set(bmKey, bmMap);
+                // Merge starred comments (keyed individually per pageKey and comment id)
+                if (extras && extras.starredComments && typeof extras.starredComments === 'object') {
+                    const scKey = 'md-starred-comments';
+                    const scMap = read(scKey, {});
+                    let scChanged = false;
+                    for (const [pageKey, group] of Object.entries(extras.starredComments)) {
+                        if (!pageKey || !group || typeof group !== 'object') continue;
+                        const pk = String(pageKey).replace(/\/+$/, '').toLowerCase();
+                        if (!scMap[pk] || typeof scMap[pk] !== 'object') scMap[pk] = {};
+                        for (const [cid, item] of Object.entries(group)) {
+                            if (!cid || !item || typeof item !== 'object') continue;
+                            const prev = scMap[pk][cid];
+                            if (prev && (prev.starredAt || 0) >= (item.starredAt || 0)) continue;
+                            scMap[pk][cid] = { ...item, id: cid, pageKey: pk };
+                            scChanged = true;
+                        }
+                    }
+                    if (scChanged) changes.set(scKey, scMap);
+                }
             }
             return changes;
         }
@@ -543,6 +598,22 @@
                 entry.chapters.push({ url, name: comix ? item.label : item.chapterLabel,
                     page: comix ? Math.max(0, (item.page || 1) - 1) : item.page || 0, read: !!item.read,
                     pct: comix ? 0 : item.pct, lastRead: item.updatedAt || 1 });
+            }
+            if (!comix) {
+                const bmMap = JSON.parse(get('md-chap-bookmarks') ?? 'null');
+                if (bmMap && typeof bmMap === 'object') {
+                    for (const bm of Object.values(bmMap)) {
+                        if (!bm || !bm.url) continue;
+                        const sPath = localPath(bm.seriesUrl || (bm.seriesSlug ? '/manga/' + bm.seriesSlug : ''));
+                        const cPath = localPath(bm.url);
+                        if (!sPath || !cPath) continue;
+                        const entry = series(sPath, bm.seriesTitle || bm.seriesSlug || sPath, 0);
+                        if (!entry) continue;
+                        const existing = entry.chapters.find(ch => ch.url.toLowerCase() === cPath.toLowerCase());
+                        if (existing) existing.bookmark = true;
+                        else entry.chapters.push({ url: cPath, name: bm.chapLabel || 'Chapter', page: 0, read: false, bookmark: true, lastRead: bm.savedAt || 0 });
+                    }
+                }
             }
             return [...entries.values()];
         }
@@ -604,7 +675,10 @@
                     })),
                 };
             });
-            return readingImport.preview({ manga, categories: [...categories].map(([name, order]) => ({ name, order })) }, site, origin, links);
+            const res = readingImport.preview({ manga, categories: [...categories].map(([name, order]) => ({ name, order })) }, site, origin, links);
+            if (data.chapterBookmarks && typeof data.chapterBookmarks === 'object') res.chapterBookmarks = data.chapterBookmarks;
+            if (data.starredComments && typeof data.starredComments === 'object') res.starredComments = data.starredComments;
+            return res;
         }
 
         async function read(file, site, origin, links) {
@@ -633,7 +707,14 @@
             ] : entries;
             const data = { format, version: 1, site, entries: records };
             const validated = plan(data, site, origin, []).entries;
-            const payload = JSON.stringify({ ...data, entries: readingImport.merge([], validated) });
+            const out = { ...data, entries: readingImport.merge([], validated) };
+            try {
+                const bm = JSON.parse((get && get('md-chap-bookmarks')) ?? 'null');
+                if (bm && typeof bm === 'object' && Object.keys(bm).length) out.chapterBookmarks = bm;
+                const sc = JSON.parse((get && get('md-starred-comments')) ?? 'null');
+                if (sc && typeof sc === 'object' && Object.keys(sc).length) out.starredComments = sc;
+            } catch (_) {}
+            const payload = JSON.stringify(out);
             const file = new Blob([payload], { type: 'application/json' });
             if (file.size > maxBytes) throw new Error('The reading backup exceeds 16 MiB.');
             return file;
@@ -1269,18 +1350,26 @@
                 if (current !== selection || !active || !host.isConnected) return;
                 view('review');
                 pending = preview;
-                const { entries, other, unmatched, unmatchedChapters } = pending;
+                const { entries, other, unmatched, unmatchedChapters, chapterBookmarks, starredComments } = pending;
+                const bmCount = chapterBookmarks ? Object.keys(chapterBookmarks).length : 0;
+                const scCount = starredComments ? Object.values(starredComments).reduce((n, g) => n + (g && typeof g === 'object' ? Object.keys(g).length : 0), 0) : 0;
+                const hasExtras = bmCount > 0 || scCount > 0;
                 const count = entries.length + (entries.length === 1 ? ' title' : ' titles');
-                title.textContent = count + ' ready for ' + names[siteName];
-                apply.textContent = 'Import ' + count;
+                title.textContent = (entries.length ? count : 'Backup data') + ' ready for ' + names[siteName];
+                apply.textContent = entries.length ? ('Import ' + count) : 'Import backup';
                 status.classList.remove('is-loading');
-                status.textContent = [other && other + ' from other or unknown sources skipped',
-                    unmatched && unmatched + ' unmatched titles', unmatchedChapters && unmatchedChapters + ' unmatched chapters'].filter(Boolean).join(' · ');
+                status.textContent = [
+                    bmCount && (bmCount + ' bookmarked ' + (bmCount === 1 ? 'chapter' : 'chapters')),
+                    scCount && (scCount + ' starred ' + (scCount === 1 ? 'comment' : 'comments')),
+                    other && other + ' from other or unknown sources skipped',
+                    unmatched && unmatched + ' unmatched titles',
+                    unmatchedChapters && unmatchedChapters + ' unmatched chapters'
+                ].filter(Boolean).join(' · ');
                 render(results, entries);
                 catalog.hidden = !entries.length;
                 catalog.open = false;
                 summary.textContent = 'Preview titles (' + entries.length + ')';
-                apply.hidden = !entries.length;
+                apply.hidden = !entries.length && !hasExtras;
             } catch (error) {
                 if (current === selection && active) setStatus('Could not open backup. ' + error.message);
             }
@@ -1290,7 +1379,8 @@
             try {
                 const entries = readingImport.merge(load(), pending.entries);
                 const changes = nativeReadingImport.updates(siteName, pending.entries, location.origin,
-                    name => localStorage.getItem(name));
+                    name => localStorage.getItem(name),
+                    { chapterBookmarks: pending.chapterBookmarks, starredComments: pending.starredComments });
                 changes.set(key, entries);
                 nativeReadingImport.save(localStorage, changes);
                 refreshControls?.();
@@ -5037,6 +5127,72 @@
         }
         .md-rchap-item:hover { transform: translate(-1px, -1px); box-shadow: var(--sh); background: var(--soft); }
         .md-rchap-item.is-cur { background: var(--yellow) !important; color: #000 !important; }
+        .md-rchap-tools { display: flex; align-items: center; gap: 8px; }
+        .md-rchap-tools .md-search-input { flex: 1; min-width: 0; }
+        .md-rchap-bm-filter {
+            flex: 0 0 auto; display: inline-flex; align-items: center; gap: 5px;
+            height: 40px; padding: 0 12px; border-radius: 8px; border: 2px solid var(--bd);
+            background: var(--cream); color: var(--ink); box-shadow: var(--sh-sm);
+            font: 800 12px/1 'JetBrains Mono', monospace; cursor: pointer;
+            transition: transform .12s ease, background-color .14s ease, color .14s ease;
+        }
+        .md-rchap-bm-filter svg { width: 14px; height: 14px; }
+        .md-rchap-bm-filter.active { background: #f5b942 !important; color: #000 !important; }
+        .md-rchap-row { display: flex; align-items: stretch; gap: 6px; }
+        .md-rchap-row .md-rchap-item { flex: 1; min-width: 0; }
+        .md-rchap-bm {
+            flex: 0 0 38px; display: inline-flex; align-items: center; justify-content: center;
+            border-radius: 8px; border: 2px solid var(--bd); background: var(--cream); color: var(--muted);
+            box-shadow: var(--sh-sm); cursor: pointer;
+            transition: transform .12s ease, background-color .14s ease, color .14s ease;
+        }
+        .md-rchap-bm svg { width: 15px; height: 15px; }
+        .md-rchap-bm:hover { color: var(--ink); transform: translate(-1px, -1px); }
+        .md-rchap-bm.is-bm { background: #f5b942 !important; color: #000 !important; }
+        #md-rbar .md-rb-btn.is-bm { background: #f5b942 !important; color: #000 !important; }
+        /* Overview chapter row bookmark button */
+        .md-ov-ch-bm {
+            flex: 0 0 auto; display: inline-flex !important; align-items: center !important; justify-content: center !important;
+            width: 28px !important; height: 28px !important; margin-left: 6px !important; padding: 0 !important;
+            border-radius: 6px !important; border: 1.5px solid var(--bd) !important;
+            background: transparent !important; color: var(--muted) !important; box-shadow: none !important; cursor: pointer !important;
+        }
+        .md-ov-ch-bm svg { width: 13px; height: 13px; }
+        .md-ov-ch-bm:hover { background: var(--soft) !important; color: var(--ink) !important; }
+        .md-ov-ch-bm.is-bm { background: #f5b942 !important; color: #000 !important; }
+        /* Library Bookmarked Chapters & Starred Comments list view */
+        .md-lib-list { display: flex; flex-direction: column; gap: 10px; }
+        .md-lib-row {
+            position: relative; display: flex; align-items: center; gap: 12px;
+            padding: 10px 36px 10px 10px; border-radius: 10px; border: 2px solid var(--bd);
+            background: var(--cream); color: var(--ink); box-shadow: var(--sh-sm);
+            text-decoration: none !important; transition: transform .12s ease, box-shadow .12s ease;
+        }
+        .md-lib-row:hover { transform: translate(-1px, -1px); box-shadow: var(--sh); }
+        .md-lib-row-cov {
+            width: 44px; height: 62px; flex: 0 0 44px; border-radius: 6px; overflow: hidden;
+            border: 2px solid var(--bd); background: var(--soft); display: grid; place-items: center;
+            font: 900 12px/1 'DM Sans', sans-serif; color: var(--muted);
+        }
+        .md-lib-row-cov img { width: 100%; height: 100%; object-fit: cover; display: block; }
+        .md-lib-row-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+        .md-lib-row-title { font: 800 13.5px/1.25 'DM Sans', sans-serif; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .md-lib-row-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font: 700 11px/1.2 'JetBrains Mono', monospace; color: var(--muted); }
+        .md-lib-row-pill {
+            display: inline-flex; align-items: center; gap: 4px; padding: 2px 7px; border-radius: 999px;
+            background: #f5b942; color: #000; border: 1.5px solid var(--bd); font: 800 10.5px/1.2 'JetBrains Mono', monospace;
+        }
+        .md-lib-row-snip {
+            font: 500 12.5px/1.4 'DM Sans', sans-serif; color: var(--ink); opacity: .9;
+            display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+        }
+        .md-lib-row-rm {
+            position: absolute; top: 8px; right: 8px; width: 24px; height: 24px; padding: 0 !important;
+            border-radius: 6px !important; border: 1.5px solid var(--bd) !important; background: var(--soft) !important;
+            color: var(--ink) !important; font: 800 14px/1 sans-serif !important; cursor: pointer;
+            display: inline-flex; align-items: center; justify-content: center;
+        }
+        .md-lib-row-rm:hover { background: var(--pink) !important; color: #000 !important; }
         .md-set-sec { display: flex; flex-direction: column; gap: 8px; }
         .md-set-lbl {
             font: 800 11px/1 'JetBrains Mono', monospace; text-transform: uppercase; letter-spacing: .07em; color: var(--muted);
@@ -5500,7 +5656,39 @@
         }
         #cw-comments label.search input::placeholder { color: #8f89ad !important; -webkit-text-fill-color: #8f89ad !important; }
         #cw-comments .manual-refresh { background: #151324 !important; border: 2px solid #2e2948 !important; }
-        #cw-comments #cw-list { gap: 10px !important; padding: 14px 18px 18px !important; }
+        #cw-comments #cw-list { display: flex !important; flex-direction: column !important; gap: 10px !important; padding: 14px 18px 18px !important; }
+        #cw-comments #cw-list > .cw-comment[data-md-starred="1"] {
+            order: -1 !important;
+            border-color: #f5b942 !important;
+            box-shadow: 0 0 0 1px rgba(245, 185, 66, 0.35), 0 4px 14px rgba(245, 185, 66, 0.14) !important;
+        }
+        #cw-comments .cw-comment[data-md-starred="1"] > .comment-main {
+            background: radial-gradient(ellipse 68% 92% at 0% 0%, rgba(245, 185, 66, 0.18) 0%, rgba(245, 185, 66, 0.04) 50%, transparent 80%), #14121f !important;
+        }
+        #cw-comments .md-cw-star {
+            display: inline-flex !important; align-items: center !important; justify-content: center !important;
+            width: 26px !important; height: 26px !important; padding: 0 !important; margin: 0 !important;
+            border-radius: 6px !important; border: 1.5px solid #2e2948 !important;
+            background: #171426 !important; color: #9c95b8 !important; -webkit-text-fill-color: #9c95b8 !important;
+            cursor: pointer !important; transition: transform .12s ease, background-color .15s ease, color .15s ease, border-color .15s ease !important;
+        }
+        #cw-comments .md-cw-star svg { width: 13px !important; height: 13px !important; }
+        #cw-comments .md-cw-star:hover {
+            border-color: #f5b942 !important; color: #f5b942 !important; -webkit-text-fill-color: #f5b942 !important;
+            transform: scale(1.06);
+        }
+        #cw-comments .md-cw-star.is-starred {
+            background: rgba(245, 185, 66, 0.2) !important; border-color: #f5b942 !important;
+            color: #f5b942 !important; -webkit-text-fill-color: #f5b942 !important;
+        }
+        #cw-comments .md-cw-pin-badge {
+            display: inline-flex !important; align-items: center !important; gap: 4px !important;
+            padding: 2px 7px !important; border-radius: 999px !important;
+            background: rgba(245, 185, 66, 0.18) !important; border: 1px solid rgba(245, 185, 66, 0.55) !important;
+            color: #ffd166 !important; -webkit-text-fill-color: #ffd166 !important;
+            font: 800 10px/1.2 'JetBrains Mono', monospace !important; letter-spacing: .05em !important;
+            text-transform: uppercase !important;
+        }
         #cw-comments .cw-comment {
             padding: 0 !important; border: 2px solid #242038 !important; border-radius: 10px !important;
             box-shadow: 0 2px 0 #141122 !important; overflow: hidden;
@@ -7431,6 +7619,101 @@
         wrap.classList.add('open');
     }
 
+    /* ---------- Chapter Bookmarks (md-chap-bookmarks) & Starred Comments (md-starred-comments) ---------- */
+    const CHAP_BM_KEY = 'md-chap-bookmarks';
+    const STAR_CM_KEY = 'md-starred-comments';
+
+    function chapBookmarkKey(url) {
+        if (!url) return '';
+        try { return new URL(url, location.origin).pathname.replace(/\/+$/, '').toLowerCase(); }
+        catch (_) { return String(url).replace(/\/+$/, '').toLowerCase(); }
+    }
+    function getChapterBookmarks() {
+        try {
+            const raw = JSON.parse(localStorage.getItem(CHAP_BM_KEY) || '{}');
+            return raw && typeof raw === 'object' ? raw : {};
+        } catch (_) { return {}; }
+    }
+    function setChapterBookmarks(map) {
+        try { localStorage.setItem(CHAP_BM_KEY, JSON.stringify(map || {})); } catch (_) {}
+    }
+    function isChapterBookmarked(url) {
+        const k = chapBookmarkKey(url || location.href);
+        return !!(k && getChapterBookmarks()[k]);
+    }
+    function toggleChapterBookmark(rec) {
+        const url = rec && rec.url ? new URL(rec.url, location.origin).href : location.href;
+        const k = chapBookmarkKey(url);
+        if (!k) return false;
+        const map = getChapterBookmarks();
+        if (map[k]) {
+            delete map[k];
+            setChapterBookmarks(map);
+            return false;
+        }
+        const covers = getCoverCache();
+        const slug = (rec && rec.seriesSlug) || seriesSlugFromUrl((rec && rec.seriesUrl) || url);
+        map[k] = {
+            key: k,
+            url,
+            seriesSlug: slug,
+            seriesTitle: toTitleCase((rec && rec.seriesTitle) || slug.replace(/[-_]+/g, ' ') || 'Series'),
+            seriesUrl: (rec && rec.seriesUrl) || (slug ? '/manga/' + slug : '/'),
+            chapLabel: cleanChapLabel((rec && rec.chapLabel) || 'Chapter'),
+            cover: (rec && rec.cover) || covers[slug] || '',
+            savedAt: Date.now(),
+        };
+        setChapterBookmarks(map);
+        return true;
+    }
+
+    function commentPageKey(url) {
+        try { return new URL(url || location.href, location.origin).pathname.replace(/\/+$/, '').toLowerCase(); }
+        catch (_) { return location.pathname.replace(/\/+$/, '').toLowerCase(); }
+    }
+    function getStarredComments() {
+        try {
+            const raw = JSON.parse(localStorage.getItem(STAR_CM_KEY) || '{}');
+            return raw && typeof raw === 'object' ? raw : {};
+        } catch (_) { return {}; }
+    }
+    function setStarredComments(map) {
+        try { localStorage.setItem(STAR_CM_KEY, JSON.stringify(map || {})); } catch (_) {}
+    }
+    function getPageStarredMap(pk) {
+        const all = getStarredComments();
+        const key = pk || commentPageKey();
+        return (all[key] && typeof all[key] === 'object') ? all[key] : {};
+    }
+    function hashStr(s) {
+        let h = 2166136261;
+        for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+        return (h >>> 0).toString(36);
+    }
+    function commentIdOf(el) {
+        if (!el) return '';
+        const direct = el.dataset.id || el.dataset.commentId || el.dataset.cid || (el.id && el.id !== 'cw-comments' ? el.id : '');
+        if (direct) return String(direct);
+        const author = ($(':scope > .comment-main .cw-name', el)?.textContent || '').trim();
+        const time = ($(':scope > .comment-main .cw-time', el)?.textContent || '').trim();
+        const txt = ($(':scope > .comment-main .cw-text', el)?.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 90);
+        return 'h_' + hashStr(author + '|' + time + '|' + txt);
+    }
+    function toggleStarredComment(pk, item) {
+        const key = pk || commentPageKey();
+        const all = getStarredComments();
+        if (!all[key] || typeof all[key] !== 'object') all[key] = {};
+        if (all[key][item.id]) {
+            delete all[key][item.id];
+            if (!Object.keys(all[key]).length) delete all[key];
+            setStarredComments(all);
+            return false;
+        }
+        all[key][item.id] = { ...item, pageKey: key, starredAt: Date.now() };
+        setStarredComments(all);
+        return true;
+    }
+
     function openLibraryModal() {
         let wrap = document.getElementById('md-lib-modal');
         if (!wrap) {
@@ -7448,23 +7731,72 @@
             const prevScroll = prevBar ? prevBar.scrollLeft : 0;
             const lib = getLibrary();
             const names = Object.keys(lib);
-            if (!lib[activeTab]) activeTab = names[0] || 'Currently Reading';
+            const chapBms = Object.values(getChapterBookmarks()).sort((a, b) => (b.savedAt || 0) - (a.savedAt || 0));
+            const starMap = getStarredComments();
+            const starList = [];
+            for (const [pk, grp] of Object.entries(starMap)) {
+                if (!grp || typeof grp !== 'object') continue;
+                for (const it of Object.values(grp)) if (it && it.id) starList.push({ ...it, pageKey: pk });
+            }
+            starList.sort((a, b) => (b.starredAt || 0) - (a.starredAt || 0));
+
+            const isBmTab = activeTab === '__chap_bookmarks__';
+            const isStarTab = activeTab === '__starred_comments__';
+            if (!isBmTab && !isStarTab && !lib[activeTab]) activeTab = names[0] || 'Currently Reading';
             const covers = getCoverCache();
-            const items = lib[activeTab] || [];
-            const tabsHtml = names.map(n =>
-                `<button type="button" class="md-lib-tab${n === activeTab ? ' active' : ''}" data-tab="${escA(n)}">${esc(n)} (${lib[n].length})</button>`
-            ).join('');
-            const gridHtml = items.length ? items.map(it => {
-                const img = it.cover || covers[it.slug] || '';
-                const href = it.url || (it.slug ? '/manga/' + it.slug : '#');
-                return `<div class="md-lib-item">
-                    <button type="button" class="md-cr-rm" data-rm="${escA(it.slug)}" title="Remove from list">&times;</button>
-                    <a href="${escA(href)}" style="text-decoration:none;color:inherit">
-                        <div class="md-lib-thumb${img ? '' : ' is-loading-cov'}" data-cov-slug="${escA(it.slug)}">${img ? `<img src="${escA(img)}" alt="" loading="lazy">` : `<span class="md-cov-ph">${esc((it.title || it.slug).slice(0, 2).toUpperCase())}</span>`}</div>
-                        <div class="md-lib-info">${esc(it.title || it.slug)}</div>
-                    </a>
-                </div>`;
-            }).join('') : '<p class="md-lib-empty">No series in this list yet.</p>';
+            const items = (!isBmTab && !isStarTab) ? (lib[activeTab] || []) : [];
+            const tabsHtml =
+                names.map(n =>
+                    `<button type="button" class="md-lib-tab${n === activeTab ? ' active' : ''}" data-tab="${escA(n)}">${esc(n)} (${lib[n].length})</button>`
+                ).join('') +
+                `<button type="button" class="md-lib-tab${isBmTab ? ' active' : ''}" data-tab="__chap_bookmarks__">Bookmarks (${chapBms.length})</button>` +
+                `<button type="button" class="md-lib-tab${isStarTab ? ' active' : ''}" data-tab="__starred_comments__">★ Comments (${starList.length})</button>`;
+
+            let bodyHtml = '';
+            if (isBmTab) {
+                bodyHtml = chapBms.length ? `<div class="md-lib-list">${chapBms.map(b => {
+                    const cov = b.cover || covers[b.seriesSlug] || '';
+                    return `<div class="md-lib-row">
+                        <a href="${escA(b.url)}" style="display:contents;color:inherit;text-decoration:none">
+                            <div class="md-lib-row-cov">${cov ? `<img src="${escA(cov)}" alt="" loading="lazy">` : esc((b.seriesTitle || 'CH').slice(0, 2).toUpperCase())}</div>
+                            <div class="md-lib-row-body">
+                                <div class="md-lib-row-title">${esc(b.seriesTitle || b.seriesSlug || 'Series')}</div>
+                                <div class="md-lib-row-meta"><span class="md-lib-row-pill">${esc(b.chapLabel || 'Chapter')}</span></div>
+                            </div>
+                        </a>
+                        <button type="button" class="md-lib-row-rm" data-rm-bm="${escA(b.key)}" title="Remove bookmark">&times;</button>
+                    </div>`;
+                }).join('')}</div>` : '<p class="md-lib-empty">No bookmarked chapters yet. Tap the bookmark button in any chapter reader.</p>';
+            } else if (isStarTab) {
+                bodyHtml = starList.length ? `<div class="md-lib-list">${starList.map(s =>
+                    `<div class="md-lib-row">
+                        <a href="${escA(s.url || s.pageKey || '#')}" style="display:contents;color:inherit;text-decoration:none">
+                            <div class="md-lib-row-body">
+                                <div class="md-lib-row-title">${esc(s.title || s.pageKey || 'Page')}</div>
+                                <div class="md-lib-row-meta">
+                                    <span class="md-lib-row-pill">★ ${esc(s.author || 'Reader')}</span>
+                                    ${s.time ? `<span>${esc(s.time)}</span>` : ''}
+                                </div>
+                                ${s.text ? `<div class="md-lib-row-snip">${esc(s.text)}</div>` : ''}
+                            </div>
+                        </a>
+                        <button type="button" class="md-lib-row-rm" data-rm-star-pk="${escA(s.pageKey)}" data-rm-star-id="${escA(s.id)}" title="Unstar comment">&times;</button>
+                    </div>`
+                ).join('')}</div>` : '<p class="md-lib-empty">No starred comments yet. Tap ★ on any comment to pin & save it.</p>';
+            } else {
+                const gridHtml = items.length ? items.map(it => {
+                    const img = it.cover || covers[it.slug] || '';
+                    const href = it.url || (it.slug ? '/manga/' + it.slug : '#');
+                    return `<div class="md-lib-item">
+                        <button type="button" class="md-cr-rm" data-rm="${escA(it.slug)}" title="Remove from list">&times;</button>
+                        <a href="${escA(href)}" style="text-decoration:none;color:inherit">
+                            <div class="md-lib-thumb${img ? '' : ' is-loading-cov'}" data-cov-slug="${escA(it.slug)}">${img ? `<img src="${escA(img)}" alt="" loading="lazy">` : `<span class="md-cov-ph">${esc((it.title || it.slug).slice(0, 2).toUpperCase())}</span>`}</div>
+                            <div class="md-lib-info">${esc(it.title || it.slug)}</div>
+                        </a>
+                    </div>`;
+                }).join('') : '<p class="md-lib-empty">No series in this list yet.</p>';
+                bodyHtml = `<div class="md-lib-grid">${gridHtml}</div>`;
+            }
 
             wrap.innerHTML = `<div class="md-modal" role="dialog" aria-label="Library">
                 <div class="md-modal-hd">
@@ -7474,7 +7806,7 @@
                 </div>
                 <div class="md-lib-tabs-bar">${tabsHtml}</div>
                 <div class="md-modal-bd">
-                    <div class="md-lib-grid">${gridHtml}</div>
+                    ${bodyHtml}
                 </div>
                 <div class="md-modal-ft">
                     <div class="md-lib-new-row">
@@ -7507,6 +7839,18 @@
             $('.md-modal-close', wrap).addEventListener('click', () => wrap.classList.remove('open'));
             $$('.md-lib-tab[data-tab]', wrap).forEach(t => t.addEventListener('click', () => { activeTab = t.dataset.tab; render(true); }));
             $$('.md-cr-rm', wrap).forEach(b => b.addEventListener('click', () => { removeFromList(activeTab, b.dataset.rm); render(false); }));
+            $$('[data-rm-bm]', wrap).forEach(b => b.addEventListener('click', () => {
+                const map = getChapterBookmarks();
+                delete map[b.dataset.rmBm];
+                setChapterBookmarks(map);
+                syncChapterBookmarkUI();
+                render(false);
+            }));
+            $$('[data-rm-star-id]', wrap).forEach(b => b.addEventListener('click', () => {
+                toggleStarredComment(b.dataset.rmStarPk, { id: b.dataset.rmStarId });
+                try { commentsTweaks(); } catch (_) {}
+                render(false);
+            }));
             const inp = $('.md-lib-new-row input', wrap);
             $('.md-lib-new-row button', wrap).addEventListener('click', () => {
                 const name = inp.value.trim();
@@ -7597,6 +7941,36 @@
                 else if (rvb) rvb.before(btn);
                 else host.appendChild(btn);
             }
+        }
+        // 4. Per-chapter bookmark toggle buttons on Series Overview pages (#chapters-list)
+        if (PAGE() === 'overview') {
+            const ovSlug = seriesSlugFromUrl(location.href);
+            const ovTitle = toTitleCase(($('#manga-info-rightColumn h1, #md-novel-ov h1, h1')?.textContent || document.title.split(' - ')[0] || '').trim());
+            const ovCover = ($('#manga-info-container img, #md-novel-ov img')?.currentSrc || $('#manga-info-container img, #md-novel-ov img')?.src || document.querySelector('meta[property="og:image"]')?.content || '');
+            $$('#chapters-list a.chplinks, #md-novel-ov a.md-nov-ch').forEach(a => {
+                if (a.querySelector('.md-ov-ch-bm')) return;
+                const href = new URL(a.getAttribute('href') || a.href, location.origin).href;
+                const lbl = (a.firstChild && a.firstChild.nodeType === 3 ? a.firstChild.nodeValue : a.textContent || '').replace(/\s+/g, ' ').trim();
+                const b = document.createElement('button');
+                b.type = 'button';
+                b.className = 'md-ov-ch-bm';
+                const paint = () => {
+                    const on = isChapterBookmarked(href);
+                    b.classList.toggle('is-bm', on);
+                    b.innerHTML = on ? ICON.bookmarkFill : ICON.bookmark;
+                    b.title = on ? 'Remove chapter bookmark' : 'Bookmark chapter';
+                    b.setAttribute('aria-label', b.title);
+                };
+                paint();
+                b.addEventListener('click', e => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    const on = toggleChapterBookmark({ url: href, seriesSlug: ovSlug, seriesTitle: ovTitle, seriesUrl: location.href, chapLabel: lbl, cover: ovCover });
+                    paint();
+                    toast(on ? `Bookmarked ${cleanChapLabel(lbl)}` : 'Removed chapter bookmark');
+                });
+                a.appendChild(b);
+            });
         }
     }
 
@@ -8424,6 +8798,8 @@
         list: SVG('<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/>'),
         lock: SVG('<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>'),
         pause: SVG('<path d="M8 5v14M16 5v14"/>'),
+        star: SVG('<path d="m12 2.8 2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.6 6.2 20.7l1.1-6.5-4.7-4.6 6.5-.9z"/>'),
+        starFill: SVG('<path d="m12 2.8 2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.6 6.2 20.7l1.1-6.5-4.7-4.6 6.5-.9z" fill="currentColor"/>'),
         sun: SVG('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>'),
         moon: SVG('<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>'),
         bookmark: SVG('<path d="M6 4h12v17l-6-4-6 4V4z"/>'),
@@ -8994,13 +9370,21 @@
         })) : [];
         const esc = s => String(s || '').replace(/</g, '&lt;');
         const escA = s => String(s || '').replace(/"/g, '&quot;');
+        const ctx = chapterContext();
+        const curSlug = seriesSlugFromUrl(ctx.seriesUrl || location.pathname);
+        const curSeriesTitle = toTitleCase(ctx.series || curSlug.replace(/[-_]+/g, ' ') || 'Series');
+        const curCover = getCoverCache()[curSlug] || '';
+        let bmOnly = false;
         wrap.innerHTML = `<div class="md-modal" role="dialog" aria-label="Chapters">
             <div class="md-modal-hd">
                 <h3>Chapters (${chapters.length})</h3>
                 <button type="button" class="md-modal-close" aria-label="Close">${ICON.stop}</button>
             </div>
             <div class="md-modal-bd">
-                <input type="search" class="md-search-input" placeholder="Filter chapters…">
+                <div class="md-rchap-tools">
+                    <input type="search" class="md-search-input" placeholder="Filter chapters…">
+                    <button type="button" class="md-rchap-bm-filter" title="Show bookmarked chapters only">${ICON.bookmarkFill}<span>Bookmarked</span></button>
+                </div>
                 <div class="md-rchap-list"></div>
             </div>
         </div>`;
@@ -9012,15 +9396,42 @@
         });
         const listEl = $('.md-rchap-list', wrap);
         const inp = $('.md-search-input', wrap);
+        const bmFilterBtn = $('.md-rchap-bm-filter', wrap);
         const render = q => {
             const needle = (q || '').trim().toLowerCase();
-            const filtered = needle ? chapters.filter(c => c.label.toLowerCase().includes(needle)) : chapters;
-            listEl.innerHTML = filtered.length ? filtered.map(c =>
-                `<a class="md-rchap-item${c.current ? ' is-cur' : ''}" href="${escA(c.href)}"><span>${esc(c.label)}</span></a>`
-            ).join('') : '<p style="opacity:.7;font-size:13px">No matching chapters.</p>';
+            const bms = getChapterBookmarks();
+            const filtered = chapters.filter(c => {
+                if (bmOnly && !bms[chapBookmarkKey(c.href)]) return false;
+                return !needle || c.label.toLowerCase().includes(needle);
+            });
+            listEl.innerHTML = filtered.length ? filtered.map(c => {
+                const isBm = !!bms[chapBookmarkKey(c.href)];
+                return `<div class="md-rchap-row">
+                    <a class="md-rchap-item${c.current ? ' is-cur' : ''}" href="${escA(c.href)}"><span>${esc(c.label)}</span></a>
+                    <button type="button" class="md-rchap-bm${isBm ? ' is-bm' : ''}" data-ch-href="${escA(c.href)}" data-ch-lbl="${escA(c.label)}" title="${isBm ? 'Remove bookmark' : 'Bookmark chapter'}">${isBm ? ICON.bookmarkFill : ICON.bookmark}</button>
+                </div>`;
+            }).join('') : `<p style="opacity:.7;font-size:13px">${bmOnly ? 'No bookmarked chapters in this series yet.' : 'No matching chapters.'}</p>`;
+            $$('.md-rchap-bm', listEl).forEach(b => b.addEventListener('click', () => {
+                const on = toggleChapterBookmark({
+                    url: b.dataset.chHref,
+                    seriesSlug: curSlug,
+                    seriesTitle: curSeriesTitle,
+                    seriesUrl: ctx.seriesUrl || '/',
+                    chapLabel: b.dataset.chLbl,
+                    cover: curCover,
+                });
+                syncChapterBookmarkUI();
+                toast(on ? `Bookmarked ${cleanChapLabel(b.dataset.chLbl)}` : 'Removed chapter bookmark');
+                render(inp.value);
+            }));
         };
         render('');
         inp.addEventListener('input', () => render(inp.value));
+        bmFilterBtn.addEventListener('click', () => {
+            bmOnly = !bmOnly;
+            bmFilterBtn.classList.toggle('active', bmOnly);
+            render(inp.value);
+        });
         const curEl = $('.md-rchap-item.is-cur', listEl);
         if (curEl) requestAnimationFrame(() => curEl.scrollIntoView({ block: 'center' }));
     }
@@ -9393,6 +9804,30 @@
         wrap.classList.add('open');
     }
 
+    function syncChapterBookmarkUI() {
+        const btn = $('#md-rbar [data-k="chap-bm"]');
+        if (!btn) return;
+        const on = isChapterBookmarked(location.href);
+        btn.classList.toggle('is-bm', on);
+        btn.innerHTML = (on ? ICON.bookmarkFill : ICON.bookmark) + `<span class="md-rb-lbl">${on ? 'Bookmarked' : 'Bookmark'}</span>`;
+        btn.title = on ? 'Remove chapter bookmark (M)' : 'Bookmark this chapter (M)';
+    }
+
+    function toggleCurrentChapterBookmark() {
+        const c = chapterContext();
+        const slug = seriesSlugFromUrl(c.seriesUrl || location.pathname);
+        const on = toggleChapterBookmark({
+            url: location.href,
+            seriesSlug: slug,
+            seriesTitle: toTitleCase(c.series || slug.replace(/[-_]+/g, ' ') || 'Series'),
+            seriesUrl: c.seriesUrl || '/',
+            chapLabel: cleanChapLabel(c.label || (c.num ? 'Chapter ' + c.num : 'Chapter')),
+            cover: getCoverCache()[slug] || '',
+        });
+        syncChapterBookmarkUI();
+        toast(on ? `Bookmarked ${cleanChapLabel(c.label || (c.num ? 'Chapter ' + c.num : 'chapter'))}` : 'Removed chapter bookmark');
+    }
+
     function syncReaderBar(ctx) {
         const bar = document.getElementById('md-rbar');
         if (!bar) return;
@@ -9418,11 +9853,15 @@
             '</div>' +
             '<div class="md-rb-title"><b></b><button type="button" class="md-rb-chap" title="Switch chapter (C)"></button></div>' +
             '<div class="md-rb-right">' +
+                '<button type="button" class="md-rb-btn" data-k="chap-bm" title="Bookmark this chapter (M)">' + ICON.bookmark + '<span class="md-rb-lbl">Bookmark</span></button>' +
                 ((!novel || $('#cw-comments')) ? '<button type="button" class="md-rb-btn" data-k="comments" title="Jump to comments">' + ICON.chat + '<span class="md-rb-lbl">Comments</span></button>' : '') +
                 '<button type="button" class="md-rb-btn" data-k="settings" title="Reader settings">' + ICON.gear + '<span class="md-rb-lbl">Settings</span></button>' +
             '</div>';
         document.body.appendChild(bar);
         $('[data-k="library"]', bar).addEventListener('click', () => openLibraryModal());
+        const bmBtn = $('[data-k="chap-bm"]', bar);
+        if (bmBtn) bmBtn.addEventListener('click', () => toggleCurrentChapterBookmark());
+        syncChapterBookmarkUI();
         const cBtn = $('[data-k="comments"]', bar);
         if (cBtn) cBtn.addEventListener('click', () => {
             const target = $('#cw-comments') || $('#discuscontainer') || $('#comments-section');
@@ -9511,6 +9950,7 @@
             else if (e.key === 'p' || e.key === 'P') setAutoScroll(!autoScrollRaf);
             else if (e.key === 'f' || e.key === 'F') toggleFullscreen();
             else if (e.key === 'c' || e.key === 'C') toggleChapterModal();
+            else if (e.key === 'm' || e.key === 'M') toggleCurrentChapterBookmark();
         }, true);
     }
 
@@ -10127,9 +10567,60 @@
                 }
             }
 
+            const isTopLevel = !!(a.parentElement && a.parentElement.id === 'cw-list');
+            const pk = commentPageKey();
+            const cid = commentIdOf(a);
+            const pageStars = getPageStarredMap(pk);
+            const isStarred = !!(cid && pageStars[cid]);
+            if (isTopLevel) {
+                a.toggleAttribute('data-md-starred', isStarred);
+                if (isStarred) a.dataset.mdStarred = '1';
+                else a.removeAttribute('data-md-starred');
+                const authLine = $(':scope > .comment-main .author-line', a);
+                if (authLine) {
+                    let pin = $('.md-cw-pin-badge', authLine);
+                    if (isStarred && !pin) {
+                        pin = document.createElement('span');
+                        pin.className = 'md-cw-pin-badge';
+                        pin.textContent = '★ Starred';
+                        authLine.appendChild(pin);
+                    } else if (!isStarred && pin) {
+                        pin.remove();
+                    }
+                }
+                const metaHost = $(':scope > .comment-main .comment-meta', a) || $(':scope > .comment-main .cw-comment-head', a);
+                if (metaHost) {
+                    let sb = $('.md-cw-star', metaHost);
+                    if (!sb) {
+                        sb = document.createElement('button');
+                        sb.type = 'button';
+                        sb.className = 'md-cw-star';
+                        metaHost.insertBefore(sb, metaHost.firstChild);
+                        sb.addEventListener('click', ev => {
+                            ev.preventDefault();
+                            ev.stopPropagation();
+                            const author = ($(':scope > .comment-main .cw-name', a)?.textContent || 'Reader').trim();
+                            const time = ($(':scope > .comment-main .cw-time', a)?.textContent || '').trim();
+                            const snippet = ($(':scope > .comment-main .cw-text', a)?.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 220);
+                            const cCtx = PAGE() === 'chapter' ? chapterContext() : null;
+                            const pageTitle = cCtx
+                                ? `${toTitleCase(cCtx.series || 'Series')} — ${cleanChapLabel(cCtx.label || (cCtx.num ? 'Chapter ' + cCtx.num : 'Chapter'))}`
+                                : toTitleCase(($('#manga-info-rightColumn h1, #md-novel-ov h1, h1')?.textContent || document.title.split(' - ')[0] || 'Series').trim());
+                            const on = toggleStarredComment(pk, { id: cid, author, time, text: snippet, title: pageTitle, url: location.href });
+                            toast(on ? 'Starred & pinned comment' : 'Unstarred comment');
+                            commentsTweaks();
+                        });
+                    }
+                    sb.classList.toggle('is-starred', isStarred);
+                    sb.innerHTML = isStarred ? ICON.starFill : ICON.star;
+                    sb.title = isStarred ? 'Unstar comment' : 'Star & pin comment to top';
+                    sb.setAttribute('aria-label', sb.title);
+                }
+            }
+
             const words = raw.split(/\s+/).filter(Boolean).length;
             const spoiler = !!t.querySelector('.cw-spoiler');
-            const short = words <= CONFIG.maxCommentWords && !spoiler && !image && !isSingleLink;
+            const short = words <= CONFIG.maxCommentWords && !spoiler && !image && !isSingleLink && !isStarred;
             const liveReplies = [...a.querySelectorAll('.cw-comment')].some(r => !r.hasAttribute('data-mdx-hide'));
             a.removeAttribute('data-mdx-hide');
             a.removeAttribute('data-mdx-main');
