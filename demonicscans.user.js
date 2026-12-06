@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         DemonicScans Neobrutalism + De-bloat
 // @namespace    https://github.com/17Arigato-jwd/neobrutal-scans
-// @version      2026-12-06.15
+// @version      2026-12-06.16
 // @description  Neobrutalist skin for DemonicScans (comic + novel sides): removes ads/popups/account UI/community links, comic<->novel switch, novel reader formatting, adds reader tools (zoom, background, .cbz download) and multi-chapter select + zip download.
 // @author       17Arigato-jwd
 // @homepageURL  https://github.com/17Arigato-jwd/neobrutal-scans
@@ -4705,20 +4705,24 @@
             position: relative; z-index: 1;
             width: 100% !important; max-width: 100% !important; margin: 0 !important;
             border-inline: 0 !important; min-height: 0 !important; background: transparent !important;
-            transition: filter .5s cubic-bezier(.22, 1, .36, 1), transform .5s cubic-bezier(.22, 1, .36, 1), opacity .4s ease;
+            transform: none !important; filter: none !important;
+            color: transparent !important; font-size: 0 !important;
+            transition: opacity .4s ease;
         }
-        ${CP} .md-pg-wrap[data-md-state="queued"] > img.imgholder {
-            opacity: 0; filter: blur(8px); transform: scale(1.045);
+        ${CP} .md-pg-wrap[data-md-state="queued"] > img.imgholder,
+        ${CP} .md-pg-wrap[data-md-state="error"] > img.imgholder { opacity: 0; }
+        ${CP} .md-pg-wrap[data-md-state="loading"] > img.imgholder,
+        ${CP} .md-pg-wrap[data-md-state="loaded"] > img.imgholder { opacity: 1; }
+        /* Base veil on loading pages (~8px center blur; edges ramp to ~20px via .md-pg-bleed -> 20-8-20) */
+        ${CP} .md-pg-veil {
+            position: absolute; inset: 0; z-index: 2; pointer-events: none;
+            backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+            opacity: 0; transition: opacity .48s cubic-bezier(.22, 1, .36, 1);
         }
-        ${CP} .md-pg-wrap[data-md-state="loading"] > img.imgholder {
-            opacity: 1; filter: blur(8px); transform: scale(1.045);
-        }
-        ${CP} .md-pg-wrap[data-md-state="loaded"] > img.imgholder {
-            opacity: 1; filter: blur(0); transform: none;
-        }
-        /* Compact 44px 7-step micro-graduated blur bleed (no shelf lines, never obscures dialogue) */
+        ${CP} .md-pg-wrap[data-md-state="loading"] > .md-pg-veil { opacity: 1; }
+        /* Micro-graduated edge blur ramps: 0->20 (bottom of loaded), 20->0 (top of loaded), 20->8->20 (loading) */
         ${CP} .md-pg-bleed {
-            position: absolute; left: 0; right: 0; height: 44px; z-index: 2; pointer-events: none;
+            position: absolute; left: 0; right: 0; height: 56px; z-index: 2; pointer-events: none;
             opacity: 0; transition: opacity .48s cubic-bezier(.22, 1, .36, 1);
         }
         ${CP} .md-pg-bleed.top { top: 0; }
@@ -4726,21 +4730,32 @@
         ${CP} .md-pg-bleed i {
             position: absolute; left: 0; right: 0; display: block; pointer-events: none;
         }
-        ${CP} .md-pg-bleed.top i:nth-child(1) { top: 0; height: 6px; backdrop-filter: blur(1.2px); -webkit-backdrop-filter: blur(1.2px); }
-        ${CP} .md-pg-bleed.top i:nth-child(2) { top: 0; height: 12px; backdrop-filter: blur(1.1px); -webkit-backdrop-filter: blur(1.1px); }
-        ${CP} .md-pg-bleed.top i:nth-child(3) { top: 0; height: 18px; backdrop-filter: blur(1.0px); -webkit-backdrop-filter: blur(1.0px); }
-        ${CP} .md-pg-bleed.top i:nth-child(4) { top: 0; height: 24px; backdrop-filter: blur(0.9px); -webkit-backdrop-filter: blur(0.9px); }
-        ${CP} .md-pg-bleed.top i:nth-child(5) { top: 0; height: 31px; backdrop-filter: blur(0.8px); -webkit-backdrop-filter: blur(0.8px); }
-        ${CP} .md-pg-bleed.top i:nth-child(6) { top: 0; height: 38px; backdrop-filter: blur(0.6px); -webkit-backdrop-filter: blur(0.6px); }
-        ${CP} .md-pg-bleed.top i:nth-child(7) { top: 0; height: 44px; backdrop-filter: blur(0.4px); -webkit-backdrop-filter: blur(0.4px); }
-        ${CP} .md-pg-bleed.bot i:nth-child(1) { bottom: 0; height: 6px; backdrop-filter: blur(1.2px); -webkit-backdrop-filter: blur(1.2px); }
-        ${CP} .md-pg-bleed.bot i:nth-child(2) { bottom: 0; height: 12px; backdrop-filter: blur(1.1px); -webkit-backdrop-filter: blur(1.1px); }
-        ${CP} .md-pg-bleed.bot i:nth-child(3) { bottom: 0; height: 18px; backdrop-filter: blur(1.0px); -webkit-backdrop-filter: blur(1.0px); }
-        ${CP} .md-pg-bleed.bot i:nth-child(4) { bottom: 0; height: 24px; backdrop-filter: blur(0.9px); -webkit-backdrop-filter: blur(0.9px); }
-        ${CP} .md-pg-bleed.bot i:nth-child(5) { bottom: 0; height: 31px; backdrop-filter: blur(0.8px); -webkit-backdrop-filter: blur(0.8px); }
-        ${CP} .md-pg-bleed.bot i:nth-child(6) { bottom: 0; height: 38px; backdrop-filter: blur(0.6px); -webkit-backdrop-filter: blur(0.6px); }
-        ${CP} .md-pg-bleed.bot i:nth-child(7) { bottom: 0; height: 44px; backdrop-filter: blur(0.4px); -webkit-backdrop-filter: blur(0.4px); }
-        /* Soft fade into unified placeholder color when adjacent slot has no pixels yet */
+        /* Loaded neighbor ramps 0 -> ~20px at seam */
+        ${CP} .md-pg-bleed.top i:nth-child(1) { top: 0; height: 8px;  backdrop-filter: blur(3.6px); -webkit-backdrop-filter: blur(3.6px); }
+        ${CP} .md-pg-bleed.top i:nth-child(2) { top: 0; height: 15px; backdrop-filter: blur(3.4px); -webkit-backdrop-filter: blur(3.4px); }
+        ${CP} .md-pg-bleed.top i:nth-child(3) { top: 0; height: 22px; backdrop-filter: blur(3.2px); -webkit-backdrop-filter: blur(3.2px); }
+        ${CP} .md-pg-bleed.top i:nth-child(4) { top: 0; height: 30px; backdrop-filter: blur(3.0px); -webkit-backdrop-filter: blur(3.0px); }
+        ${CP} .md-pg-bleed.top i:nth-child(5) { top: 0; height: 38px; backdrop-filter: blur(2.6px); -webkit-backdrop-filter: blur(2.6px); }
+        ${CP} .md-pg-bleed.top i:nth-child(6) { top: 0; height: 47px; backdrop-filter: blur(2.2px); -webkit-backdrop-filter: blur(2.2px); }
+        ${CP} .md-pg-bleed.top i:nth-child(7) { top: 0; height: 56px; backdrop-filter: blur(1.6px); -webkit-backdrop-filter: blur(1.6px); }
+        ${CP} .md-pg-bleed.bot i:nth-child(1) { bottom: 0; height: 8px;  backdrop-filter: blur(3.6px); -webkit-backdrop-filter: blur(3.6px); }
+        ${CP} .md-pg-bleed.bot i:nth-child(2) { bottom: 0; height: 15px; backdrop-filter: blur(3.4px); -webkit-backdrop-filter: blur(3.4px); }
+        ${CP} .md-pg-bleed.bot i:nth-child(3) { bottom: 0; height: 22px; backdrop-filter: blur(3.2px); -webkit-backdrop-filter: blur(3.2px); }
+        ${CP} .md-pg-bleed.bot i:nth-child(4) { bottom: 0; height: 30px; backdrop-filter: blur(3.0px); -webkit-backdrop-filter: blur(3.0px); }
+        ${CP} .md-pg-bleed.bot i:nth-child(5) { bottom: 0; height: 38px; backdrop-filter: blur(2.6px); -webkit-backdrop-filter: blur(2.6px); }
+        ${CP} .md-pg-bleed.bot i:nth-child(6) { bottom: 0; height: 47px; backdrop-filter: blur(2.2px); -webkit-backdrop-filter: blur(2.2px); }
+        ${CP} .md-pg-bleed.bot i:nth-child(7) { bottom: 0; height: 56px; backdrop-filter: blur(1.6px); -webkit-backdrop-filter: blur(1.6px); }
+        /* Loading page already has 8px base veil, so its edges add ~12px (20 -> 8 -> 20) */
+        ${CP} .md-pg-wrap[data-md-state="loading"] > .md-pg-bleed i:nth-child(1) { backdrop-filter: blur(2.2px); -webkit-backdrop-filter: blur(2.2px); }
+        ${CP} .md-pg-wrap[data-md-state="loading"] > .md-pg-bleed i:nth-child(2) { backdrop-filter: blur(2.0px); -webkit-backdrop-filter: blur(2.0px); }
+        ${CP} .md-pg-wrap[data-md-state="loading"] > .md-pg-bleed i:nth-child(3) { backdrop-filter: blur(1.8px); -webkit-backdrop-filter: blur(1.8px); }
+        ${CP} .md-pg-wrap[data-md-state="loading"] > .md-pg-bleed i:nth-child(4) { backdrop-filter: blur(1.6px); -webkit-backdrop-filter: blur(1.6px); }
+        ${CP} .md-pg-wrap[data-md-state="loading"] > .md-pg-bleed i:nth-child(5) { backdrop-filter: blur(1.4px); -webkit-backdrop-filter: blur(1.4px); }
+        ${CP} .md-pg-wrap[data-md-state="loading"] > .md-pg-bleed i:nth-child(6) { backdrop-filter: blur(1.2px); -webkit-backdrop-filter: blur(1.2px); }
+        ${CP} .md-pg-wrap[data-md-state="loading"] > .md-pg-bleed i:nth-child(7) { backdrop-filter: blur(0.8px); -webkit-backdrop-filter: blur(0.8px); }
+        ${CP} .md-pg-wrap[data-md-state="loading"] > .md-pg-bleed.top,
+        ${CP} .md-pg-wrap[data-md-state="loading"] > .md-pg-bleed.bot { opacity: 1; }
+        /* Soft fade into unified placeholder color ONLY when adjacent slot has no pixels yet */
         ${CP} .md-pg-wrap[data-md-bleed-top-empty] > .md-pg-bleed.top {
             background: linear-gradient(to bottom, var(--page-bg, #0e0c18) 0%, transparent 100%);
         }
@@ -4762,17 +4777,23 @@
         }
         ${CP} .md-pg-wrap[data-md-state="error"] .md-pg-spin { pointer-events: auto; cursor: pointer; }
         ${CP} .md-pg-ring-bg {
-            width: 48px; height: 48px; border-radius: 50%;
+            position: relative; width: 52px; height: 52px; border-radius: 50%;
             display: grid; place-items: center;
-            background: rgba(14, 11, 24, 0.74);
+            background: rgba(14, 11, 24, 0.78);
             border: 2px solid var(--bd); box-shadow: var(--sh-sm);
             backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
         }
+        ${CP} .md-pg-pie {
+            position: absolute; width: 20px; height: 20px; border-radius: 50%;
+            background: conic-gradient(var(--yellow) calc(var(--pct, 0) * 1%), rgba(255, 255, 255, 0.14) 0);
+            transition: background .12s linear;
+        }
+        ${CP} .md-pg-wrap[data-md-state="error"] .md-pg-pie { background: rgba(255, 86, 86, 0.35); }
         ${CP} .md-pg-ring {
-            width: 26px; height: 26px; border-radius: 50%;
-            border: 3px solid rgba(255, 255, 255, 0.24);
+            width: 34px; height: 34px; border-radius: 50%;
+            border: 3px solid rgba(255, 255, 255, 0.2);
             border-top-color: var(--yellow);
-            animation: mdPgSpin .78s linear infinite;
+            animation: mdPgSpin .82s linear infinite;
         }
         ${CP} .md-pg-wrap[data-md-state="loaded"] .md-pg-ring,
         ${CP} .md-pg-wrap[data-md-state="error"] .md-pg-ring { animation: none; }
@@ -5054,6 +5075,7 @@
         }
         .md-seg button:hover { transform: translate(-1px, -1px); }
         .md-seg button.active { background: var(--yellow) !important; color: #000 !important; }
+        html[data-md-theme="dark"] .md-seg button.active { color: #ffffff !important; }
         .md-toggle-row {
             display: flex; align-items: center; justify-content: space-between; gap: 12px;
             padding: 10px 12px; border-radius: 8px; border: 2px solid var(--bd);
@@ -5081,15 +5103,19 @@
             display: flex; align-items: center; gap: 12px; padding: 10px 12px;
             border-radius: 8px; border: 2px solid var(--bd); background: var(--cream); box-shadow: var(--sh-sm);
         }
-        .md-range-row input[type="range"] { flex: 1; accent-color: var(--yellow); }
+        .md-range-track { flex: 1; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+        .md-range-row input[type="range"] { width: 100%; flex: 1; margin: 0; accent-color: var(--yellow); }
         .md-range-val {
             min-width: 68px; text-align: right; font: 800 12.5px/1 'JetBrains Mono', monospace;
             font-variant-numeric: tabular-nums; color: var(--ink);
         }
         .md-range-ticks {
-            display: flex; justify-content: space-between; padding: 0 6px;
+            display: grid; grid-template-columns: repeat(6, 1fr); width: 100%;
             font: 700 10.5px/1 'JetBrains Mono', monospace; color: var(--muted);
         }
+        .md-range-ticks span { text-align: center; }
+        .md-range-ticks span:first-child { text-align: left; }
+        .md-range-ticks span:last-child { text-align: right; }
         /* End-of-Chapter Atmospheric Stage (#md-eoc) — cover-tinted glow + Neobrutalist frame wrapping comments */
         #md-eoc {
             --eoc-r: 112; --eoc-g: 52; --eoc-b: 168;
@@ -9066,13 +9092,20 @@
             item.started = true;
             this.active++;
             wrap.dataset.mdState = 'loading';
+            const pie = $('.md-pg-pie', wrap);
+            const setPct = p => {
+                const v = Math.max(0, Math.min(100, Math.round(p)));
+                if (pie) pie.style.setProperty('--pct', String(v));
+            };
+            setPct(0);
             this.syncBleed();
+
             let done = false;
             const finish = ok => {
                 if (done) return;
                 done = true;
-                clearTimeout(guard);
                 const finalize = () => {
+                    if (ok) setPct(100);
                     wrap.dataset.mdState = ok ? 'loaded' : 'error';
                     if (!ok) {
                         const num = $('.md-pg-num', wrap);
@@ -9086,20 +9119,82 @@
                     Promise.race([img.decode().catch(() => {}), new Promise(r => setTimeout(r, 250))]).then(finalize);
                 } else finalize();
             };
-            const guard = setTimeout(() => finish(img.naturalWidth > 0), 35000);
-            img.addEventListener('load', () => {
-                if (done && wrap.dataset.mdState === 'error') {
-                    wrap.dataset.mdState = 'loaded';
+
+            const loadDirect = (url, timeoutMs) => new Promise(resolve => {
+                let settled = false;
+                const doneDir = ok => { if (settled) return; settled = true; clearTimeout(t); resolve(ok); };
+                const t = setTimeout(() => doneDir(img.naturalWidth > 0), timeoutMs);
+                img.addEventListener('load', () => {
                     this.syncBleed();
-                } else finish(true);
+                    doneDir(true);
+                }, { once: true });
+                img.addEventListener('error', () => doneDir(img.naturalWidth > 0), { once: true });
+                img.loading = 'eager';
+                img.decoding = 'async';
+                if (img.dataset.mdSrcset) img.setAttribute('srcset', img.dataset.mdSrcset);
+                img.src = url;
+                if (img.complete && img.naturalWidth > 0) doneDir(true);
             });
-            img.addEventListener('error', () => { if (img.naturalWidth > 0) finish(true); else finish(false); }, { once: true });
-            img.loading = 'eager';
-            img.decoding = 'async';
-            const srcUrl = img.dataset.mdSrc || img.getAttribute('data-src') || '';
-            if (img.dataset.mdSrcset) img.setAttribute('srcset', img.dataset.mdSrcset);
-            if (srcUrl && img.getAttribute('src') !== srcUrl) img.src = srcUrl;
-            if (img.complete && img.naturalWidth > 0) finish(true);
+
+            const fetchViaGM = url => new Promise(resolve => {
+                const gm = getGM();
+                if (!gm || !/^https?:/i.test(url)) return resolve(null);
+                let settled = false;
+                const doneGm = val => { if (settled) return; settled = true; clearTimeout(t); resolve(val); };
+                let req = null;
+                const t = setTimeout(() => { try { req && req.abort && req.abort(); } catch (_) {} doneGm(null); }, 45000);
+                try {
+                    req = gm({
+                        method: 'GET',
+                        url,
+                        responseType: 'blob',
+                        headers: { Referer: location.href },
+                        onprogress: ev => {
+                            if (ev && ev.lengthComputable && ev.total > 0) {
+                                setPct((ev.loaded / ev.total) * 96);
+                            } else if (ev && ev.loaded > 0) {
+                                // Smooth asymptotic progress when CDN omits Content-Length
+                                setPct(Math.min(88, 18 + Math.log10(1 + ev.loaded / 16384) * 38));
+                            }
+                        },
+                        onload: r => {
+                            if (r.status >= 200 && r.status < 300 && r.response && r.response.size > 0) {
+                                setPct(98);
+                                doneGm(r.response);
+                            } else doneGm(null);
+                        },
+                        onerror: () => doneGm(null),
+                        ontimeout: () => doneGm(null)
+                    });
+                } catch (_) { doneGm(null); }
+            });
+
+            const baseUrl = img.dataset.mdSrc || img.getAttribute('data-src') || '';
+            const mirrorUrl = swapMirror(baseUrl);
+            const candidates = mirrorUrl && mirrorUrl !== baseUrl ? [baseUrl, mirrorUrl] : [baseUrl];
+
+            (async () => {
+                if (!baseUrl) { finish(false); return; }
+                // Try GM blob fetch with live pie-chart progress (original -> mirror)
+                for (const u of candidates) {
+                    const blob = await fetchViaGM(u);
+                    if (blob) {
+                        if (item.objUrl) { try { URL.revokeObjectURL(item.objUrl); } catch (_) {} }
+                        const objUrl = item.objUrl = URL.createObjectURL(blob);
+                        const ok = await loadDirect(objUrl, 15000);
+                        if (ok) { finish(true); return; }
+                    }
+                    setPct(0);
+                }
+                // Silent direct <img> retries before ever showing worst-case "Tap to retry"
+                for (let attempt = 0; attempt < candidates.length; attempt++) {
+                    const sep = candidates[attempt].includes('?') ? '&' : '?';
+                    const ok = await loadDirect(candidates[attempt] + sep + '_rt=' + Date.now(), 30000);
+                    if (ok) { finish(true); return; }
+                    await new Promise(r => setTimeout(r, 700 * (attempt + 1)));
+                }
+                finish(img.naturalWidth > 0);
+            })();
         },
         prioritize(item) {
             if (!item) return;
@@ -9148,7 +9243,7 @@
             const spin = document.createElement('div');
             spin.className = 'md-pg-spin';
             spin.setAttribute('aria-hidden', 'true');
-            spin.innerHTML = `<span class="md-pg-ring-bg"><span class="md-pg-ring"></span></span><span class="md-pg-num">Page ${idx + 1} / ${total}</span>`;
+            spin.innerHTML = `<span class="md-pg-ring-bg"><span class="md-pg-pie"></span><span class="md-pg-ring"></span></span><span class="md-pg-num">Page ${idx + 1} / ${total}</span>`;
 
             const bTop = document.createElement('div');
             bTop.className = 'md-pg-bleed top'; bTop.setAttribute('aria-hidden', 'true');
@@ -9157,8 +9252,12 @@
             bBot.className = 'md-pg-bleed bot'; bBot.setAttribute('aria-hidden', 'true');
             bBot.innerHTML = '<i></i><i></i><i></i><i></i><i></i><i></i><i></i>';
 
+            const veil = document.createElement('div');
+            veil.className = 'md-pg-veil'; veil.setAttribute('aria-hidden', 'true');
+
             if (img.parentNode) img.parentNode.insertBefore(wrap, img);
             wrap.appendChild(img);
+            wrap.appendChild(veil);
             wrap.appendChild(bTop);
             wrap.appendChild(bBot);
             wrap.appendChild(spin);
@@ -9240,10 +9339,12 @@
                     <div class="md-set-sec">
                         <span class="md-set-lbl">Sequential Page Load</span>
                         <div class="md-range-row">
-                            <input type="range" id="md-set-batch" min="0" max="${PAGE_BATCH_STOPS.length - 1}" step="1" value="${batchIdx}">
+                            <div class="md-range-track">
+                                <input type="range" id="md-set-batch" min="0" max="${PAGE_BATCH_STOPS.length - 1}" step="1" value="${batchIdx}">
+                                <div class="md-range-ticks"><span>1</span><span>2</span><span>3</span><span>5</span><span>10</span><span>All</span></div>
+                            </div>
                             <span class="md-range-val" id="md-set-batch-val">${batchLbl(batchVal)}</span>
                         </div>
-                        <div class="md-range-ticks"><span>1</span><span>2</span><span>3</span><span>5</span><span>10</span><span>All</span></div>
                     </div>
                     <div class="md-set-sec">
                         <span class="md-set-lbl">Progress Rail</span>
