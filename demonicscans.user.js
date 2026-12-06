@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         DemonicScans Neobrutalism + De-bloat
 // @namespace    https://github.com/17Arigato-jwd/neobrutal-scans
-// @version      2026-12-06.10
+// @version      2026-12-06.11
 // @description  Neobrutalist skin for DemonicScans (comic + novel sides): removes ads/popups/account UI/community links, comic<->novel switch, novel reader formatting, adds reader tools (zoom, background, .cbz download) and multi-chapter select + zip download.
 // @author       17Arigato-jwd
 // @homepageURL  https://github.com/17Arigato-jwd/neobrutal-scans
@@ -5002,12 +5002,36 @@
         }
         .md-seg { display: grid; grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); gap: 8px; }
         .md-seg button {
-            padding: 9px 12px; border-radius: 8px; border: 2px solid var(--bd); background: var(--cream); color: var(--ink);
-            box-shadow: var(--sh-sm); font: 800 12.5px/1.2 'JetBrains Mono', monospace; cursor: pointer;
+            padding: 9px 12px !important; border-radius: 8px !important; border: 2px solid var(--bd) !important;
+            background: var(--cream) !important; color: var(--ink) !important;
+            box-shadow: var(--sh-sm) !important; font: 800 12.5px/1.2 'JetBrains Mono', monospace !important; cursor: pointer;
             transition: transform .12s ease, background-color .14s ease, color .14s ease;
         }
         .md-seg button:hover { transform: translate(-1px, -1px); }
-        .md-seg button.active { background: var(--yellow); color: #000; }
+        .md-seg button.active { background: var(--yellow) !important; color: #000 !important; }
+        .md-toggle-row {
+            display: flex; align-items: center; justify-content: space-between; gap: 12px;
+            padding: 10px 12px; border-radius: 8px; border: 2px solid var(--bd);
+            background: var(--cream); box-shadow: var(--sh-sm); cursor: pointer; user-select: none;
+        }
+        .md-toggle-meta { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+        .md-toggle-meta strong { font: 800 13px/1.2 'DM Sans', sans-serif; color: var(--ink); }
+        .md-toggle-meta span { font: 600 11px/1.25 'JetBrains Mono', monospace; color: var(--muted); }
+        .md-switch {
+            position: relative !important; flex: 0 0 auto; width: 52px !important; height: 30px !important;
+            padding: 0 !important; margin: 0 !important; border-radius: 999px !important;
+            border: 2px solid var(--bd) !important; box-shadow: var(--sh-sm) !important;
+            background: var(--soft) !important; cursor: pointer; box-sizing: border-box !important;
+            transition: background-color .2s ease;
+        }
+        .md-switch[aria-checked="true"] { background: var(--lime) !important; }
+        .md-switch-knob {
+            position: absolute; top: 0; bottom: 0; left: 3px; margin: auto 0;
+            width: 20px; height: 20px; border-radius: 50%;
+            background: #ffffff; border: 2px solid var(--bd); box-sizing: border-box;
+            transition: transform .2s cubic-bezier(.34, 1.4, .64, 1);
+        }
+        .md-switch[aria-checked="true"] .md-switch-knob { transform: translateX(22px); }
         .md-range-row {
             display: flex; align-items: center; gap: 12px; padding: 10px 12px;
             border-radius: 8px; border: 2px solid var(--bd); background: var(--cream); box-shadow: var(--sh-sm);
@@ -9054,9 +9078,14 @@
                     </div>
                     <div class="md-set-sec">
                         <span class="md-set-lbl">End-of-Chapter Card</span>
-                        <div class="md-seg" data-g="eoc">
-                            <button type="button" data-v="show" class="${!eocHidden ? 'active' : ''}">Show</button>
-                            <button type="button" data-v="hide" class="${eocHidden ? 'active' : ''}">Hide</button>
+                        <div class="md-toggle-row" id="md-set-eoc-row">
+                            <div class="md-toggle-meta">
+                                <strong>Show End-of-Chapter Card</strong>
+                                <span>${eocHidden ? 'Hidden' : 'Visible after last page'}</span>
+                            </div>
+                            <button type="button" class="md-switch" id="md-set-eoc" role="switch" aria-checked="${!eocHidden ? 'true' : 'false'}" aria-label="Show End-of-Chapter Card">
+                                <span class="md-switch-knob"></span>
+                            </button>
                         </div>
                     </div>
                 </div>
@@ -9089,10 +9118,11 @@
                 if (rail && rail.__update) rail.__update();
                 render();
             }));
-            $$('[data-g="eoc"] button', wrap).forEach(b => b.addEventListener('click', () => {
-                applyEocVisibility(b.dataset.v === 'hide');
+            const eocRow = $('#md-set-eoc-row', wrap);
+            if (eocRow) eocRow.addEventListener('click', () => {
+                applyEocVisibility(!store.get('eocHidden', false));
                 render();
-            }));
+            });
         };
         render();
         wrap.classList.add('open');
