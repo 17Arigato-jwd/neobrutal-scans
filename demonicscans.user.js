@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         DemonicScans Neobrutalism + De-bloat
 // @namespace    https://github.com/17Arigato-jwd/neobrutal-scans
-// @version      2026-12-06.21
+// @version      2026-12-06.22
 // @description  Neobrutalist skin for DemonicScans (comic + novel sides): removes ads/popups/account UI/community links, comic<->novel switch, novel reader formatting, adds reader tools (zoom, background, .cbz download) and multi-chapter select + zip download.
 // @author       17Arigato-jwd
 // @homepageURL  https://github.com/17Arigato-jwd/neobrutal-scans
@@ -7697,25 +7697,47 @@
     function setChapterBookmarks(map) {
         try { localStorage.setItem(CHAP_BM_KEY, JSON.stringify(map || {})); } catch (_) {}
     }
-    function findChapterBookmarkKey(map, url) {
-        const k = chapBookmarkKey(url || location.href);
-        if (!k) return '';
-        if (map[k]) return k;
+    function normSeriesId(s) {
+        let v = String(s || '').trim();
+        for (let i = 0; i < 4 && /%[0-9a-f]{2}/i.test(v); i++) {
+            try { const d = decodeURIComponent(v); if (d === v) break; v = d; } catch (_) { break; }
+        }
+        return v.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    }
+    function extractChapNum(label, url) {
+        const fromUrl = String(url || '').match(/(?:\/chapter\/|[?&]chapter=)([0-9]+(?:\.[0-9]+)?)/i);
+        if (fromUrl) return String(Number(fromUrl[1]));
+        const fromLbl = String(label || '').match(/(?:ch(?:apter|\.)?\s*|^\s*)([0-9]+(?:\.[0-9]+)?)/i);
+        if (fromLbl) return String(Number(fromLbl[1]));
+        return '';
+    }
+    function chapSemanticKey(meta) {
+        if (!meta) return '';
+        const slug = normSeriesId(meta.seriesSlug || seriesSlugFromUrl(meta.seriesUrl || meta.url || ''));
+        const num = extractChapNum(meta.chapLabel || meta.label, meta.url);
+        return (slug && num !== '') ? `${slug}::${num}` : '';
+    }
+    function findChapterBookmarkKey(map, url, meta) {
+        const k = chapBookmarkKey(url || (meta && meta.url) || location.href);
+        const sem = chapSemanticKey({ ...(meta || {}), url: url || (meta && meta.url) || '' });
+        if (k && map[k]) return k;
         for (const existing of Object.keys(map)) {
-            if (chapBookmarkKey(existing) === k || chapBookmarkKey(map[existing]?.url) === k) return existing;
+            const rec = map[existing];
+            if (k && (chapBookmarkKey(existing) === k || chapBookmarkKey(rec?.url) === k)) return existing;
+            if (sem && rec && chapSemanticKey(rec) === sem) return existing;
         }
         return '';
     }
-    function isChapterBookmarked(url) {
+    function isChapterBookmarked(url, meta) {
         const map = getChapterBookmarks();
-        return !!findChapterBookmarkKey(map, url || location.href);
+        return !!findChapterBookmarkKey(map, url || (meta && meta.url) || location.href, meta);
     }
     function toggleChapterBookmark(rec) {
         const url = rec && rec.url ? new URL(rec.url, location.origin).href : location.href;
         const k = chapBookmarkKey(url);
         if (!k) return false;
         const map = getChapterBookmarks();
-        const hit = findChapterBookmarkKey(map, url);
+        const hit = findChapterBookmarkKey(map, url, rec);
         if (hit) {
             delete map[hit];
             setChapterBookmarks(map);
@@ -8026,7 +8048,7 @@
                 b.type = 'button';
                 b.className = 'md-ov-ch-bm';
                 const paint = () => {
-                    const on = isChapterBookmarked(href);
+                    const on = isChapterBookmarked(href, { seriesSlug: ovSlug, seriesUrl: location.href, chapLabel: lbl });
                     a.toggleAttribute('data-md-bm', on);
                     b.classList.toggle('is-bm', on);
                     b.innerHTML = on ? ICON.bookmarkFill : ICON.bookmark;
@@ -9473,11 +9495,11 @@
             const needle = (q || '').trim().toLowerCase();
             const bms = getChapterBookmarks();
             const filtered = chapters.filter(c => {
-                if (bmOnly && !findChapterBookmarkKey(bms, c.href)) return false;
+                if (bmOnly && !findChapterBookmarkKey(bms, c.href, { seriesSlug: curSlug, seriesUrl: ctx.seriesUrl, chapLabel: c.label })) return false;
                 return !needle || c.label.toLowerCase().includes(needle);
             });
             listEl.innerHTML = filtered.length ? filtered.map(c => {
-                const isBm = !!findChapterBookmarkKey(bms, c.href);
+                const isBm = !!findChapterBookmarkKey(bms, c.href, { seriesSlug: curSlug, seriesUrl: ctx.seriesUrl, chapLabel: c.label });
                 return `<div class="md-rchap-row">
                     <a class="md-rchap-item${c.current ? ' is-cur' : ''}"${isBm ? ' data-md-bm' : ''} href="${escA(c.href)}"><span>${esc(c.label)}</span></a>
                     <button type="button" class="md-rchap-bm${isBm ? ' is-bm' : ''}" data-ch-href="${escA(c.href)}" data-ch-lbl="${escA(c.label)}" title="${isBm ? 'Remove bookmark' : 'Bookmark chapter'}">${isBm ? ICON.bookmarkFill : ICON.bookmark}</button>
@@ -9879,16 +9901,24 @@
     function syncChapterBookmarkUI() {
         const btn = $('#md-rbar [data-k="chap-bm"]');
         if (btn) {
-            const on = isChapterBookmarked(location.href);
+            const c = chapterContext();
+            const slug = seriesSlugFromUrl(c.seriesUrl || location.pathname);
+            const on = isChapterBookmarked(location.href, {
+                seriesSlug: slug,
+                seriesUrl: c.seriesUrl || '',
+                chapLabel: c.label || (c.num ? 'Chapter ' + c.num : ''),
+            });
             btn.classList.toggle('is-bm', on);
             btn.innerHTML = (on ? ICON.bookmarkFill : ICON.bookmark) + `<span class="md-rb-lbl">${on ? 'Bookmarked' : 'Bookmark'}</span>`;
             btn.title = on ? 'Remove chapter bookmark (M)' : 'Bookmark this chapter (M)';
         }
+        const ovSlug = PAGE() === 'overview' ? seriesSlugFromUrl(location.href) : '';
         $$('#chapters-list a.chplinks, #md-novel-ov a.md-nov-ch').forEach(a => {
             const b = $('.md-ov-ch-bm', a);
             if (!b) return;
             const href = new URL(a.getAttribute('href') || a.href, location.origin).href;
-            const on = isChapterBookmarked(href);
+            const lbl = (a.firstChild && a.firstChild.nodeType === 3 ? a.firstChild.nodeValue : a.textContent || '').replace(/\s+/g, ' ').trim();
+            const on = isChapterBookmarked(href, { seriesSlug: ovSlug, seriesUrl: location.href, chapLabel: lbl });
             a.toggleAttribute('data-md-bm', on);
             b.classList.toggle('is-bm', on);
             b.innerHTML = on ? ICON.bookmarkFill : ICON.bookmark;
@@ -9924,6 +9954,7 @@
         const ch = $('.md-rb-chap', bar);
         if (b && c.series) b.textContent = toTitleCase(c.series);
         if (ch) ch.textContent = c.label || (c.num ? 'Chapter ' + c.num : 'Chapters');
+        syncChapterBookmarkUI();
     }
 
     function buildReaderBar(ctx) {
