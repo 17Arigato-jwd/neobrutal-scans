@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         DemonicScans Neobrutalism + De-bloat
 // @namespace    https://github.com/17Arigato-jwd/neobrutal-scans
-// @version      2026-12-06.16
+// @version      2026-12-06.17
 // @description  Neobrutalist skin for DemonicScans (comic + novel sides): removes ads/popups/account UI/community links, comic<->novel switch, novel reader formatting, adds reader tools (zoom, background, .cbz download) and multi-chapter select + zip download.
 // @author       17Arigato-jwd
 // @homepageURL  https://github.com/17Arigato-jwd/neobrutal-scans
@@ -9120,6 +9120,21 @@
                 } else finalize();
             };
 
+            // Stream natively in <img> so progressive blurred previews paint immediately (single download)
+            let curPct = 6, sawPixels = false;
+            setPct(curPct);
+            const ticker = setInterval(() => {
+                if (done) { clearInterval(ticker); return; }
+                if (!sawPixels && img.naturalWidth > 0) {
+                    sawPixels = true;
+                    curPct = Math.max(curPct, 38);
+                    this.syncBleed(); // immediately clear dark empty-slot fade once preview pixels arrive
+                }
+                const target = sawPixels ? 92 : 28;
+                curPct += (target - curPct) * (sawPixels ? 0.08 : 0.14);
+                setPct(curPct);
+            }, 140);
+
             const loadDirect = (url, timeoutMs) => new Promise(resolve => {
                 let settled = false;
                 const doneDir = ok => { if (settled) return; settled = true; clearTimeout(t); resolve(ok); };
@@ -9136,63 +9151,21 @@
                 if (img.complete && img.naturalWidth > 0) doneDir(true);
             });
 
-            const fetchViaGM = url => new Promise(resolve => {
-                const gm = getGM();
-                if (!gm || !/^https?:/i.test(url)) return resolve(null);
-                let settled = false;
-                const doneGm = val => { if (settled) return; settled = true; clearTimeout(t); resolve(val); };
-                let req = null;
-                const t = setTimeout(() => { try { req && req.abort && req.abort(); } catch (_) {} doneGm(null); }, 45000);
-                try {
-                    req = gm({
-                        method: 'GET',
-                        url,
-                        responseType: 'blob',
-                        headers: { Referer: location.href },
-                        onprogress: ev => {
-                            if (ev && ev.lengthComputable && ev.total > 0) {
-                                setPct((ev.loaded / ev.total) * 96);
-                            } else if (ev && ev.loaded > 0) {
-                                // Smooth asymptotic progress when CDN omits Content-Length
-                                setPct(Math.min(88, 18 + Math.log10(1 + ev.loaded / 16384) * 38));
-                            }
-                        },
-                        onload: r => {
-                            if (r.status >= 200 && r.status < 300 && r.response && r.response.size > 0) {
-                                setPct(98);
-                                doneGm(r.response);
-                            } else doneGm(null);
-                        },
-                        onerror: () => doneGm(null),
-                        ontimeout: () => doneGm(null)
-                    });
-                } catch (_) { doneGm(null); }
-            });
-
             const baseUrl = img.dataset.mdSrc || img.getAttribute('data-src') || '';
             const mirrorUrl = swapMirror(baseUrl);
-            const candidates = mirrorUrl && mirrorUrl !== baseUrl ? [baseUrl, mirrorUrl] : [baseUrl];
+            const tries = [baseUrl];
+            if (mirrorUrl && mirrorUrl !== baseUrl) tries.push(mirrorUrl);
+            tries.push(baseUrl + (baseUrl.includes('?') ? '&' : '?') + '_rt=' + Date.now());
 
             (async () => {
-                if (!baseUrl) { finish(false); return; }
-                // Try GM blob fetch with live pie-chart progress (original -> mirror)
-                for (const u of candidates) {
-                    const blob = await fetchViaGM(u);
-                    if (blob) {
-                        if (item.objUrl) { try { URL.revokeObjectURL(item.objUrl); } catch (_) {} }
-                        const objUrl = item.objUrl = URL.createObjectURL(blob);
-                        const ok = await loadDirect(objUrl, 15000);
-                        if (ok) { finish(true); return; }
-                    }
-                    setPct(0);
+                if (!baseUrl) { clearInterval(ticker); finish(false); return; }
+                for (let attempt = 0; attempt < tries.length; attempt++) {
+                    if (attempt > 0) { curPct = 10; setPct(curPct); }
+                    const ok = await loadDirect(tries[attempt], attempt === 0 ? 35000 : 25000);
+                    if (ok) { clearInterval(ticker); finish(true); return; }
+                    await new Promise(r => setTimeout(r, 600 * (attempt + 1)));
                 }
-                // Silent direct <img> retries before ever showing worst-case "Tap to retry"
-                for (let attempt = 0; attempt < candidates.length; attempt++) {
-                    const sep = candidates[attempt].includes('?') ? '&' : '?';
-                    const ok = await loadDirect(candidates[attempt] + sep + '_rt=' + Date.now(), 30000);
-                    if (ok) { finish(true); return; }
-                    await new Promise(r => setTimeout(r, 700 * (attempt + 1)));
-                }
+                clearInterval(ticker);
                 finish(img.naturalWidth > 0);
             })();
         },
