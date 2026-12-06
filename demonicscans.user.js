@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         DemonicScans Neobrutalism + De-bloat
 // @namespace    https://github.com/17Arigato-jwd/neobrutal-scans
-// @version      2026-12-06.3
+// @version      2026-12-06.4
 // @description  Neobrutalist skin for DemonicScans (comic + novel sides): removes ads/popups/account UI/community links, comic<->novel switch, novel reader formatting, adds reader tools (zoom, background, .cbz download) and multi-chapter select + zip download.
 // @author       17Arigato-jwd
 // @homepageURL  https://github.com/17Arigato-jwd/neobrutal-scans
@@ -4439,6 +4439,46 @@
         #md-top.show { opacity: 1; pointer-events: auto; }
 
         /* =================================================================
+           SERIES (overview) PAGE — Dynamic Cover-Color Atmospheric Backdrop
+           Desktop: top-left (cover) -> bottom-right fade; Mobile: top-down twilight-to-obsidian scheme
+           ================================================================= */
+        html[data-md-page="overview"][data-md-ov-tint="1"] body {
+            background-image:
+                radial-gradient(ellipse 68% 58% at 14% 16%, rgba(var(--eoc-r), var(--eoc-g), var(--eoc-b), 0.24) 0%, transparent 72%),
+                linear-gradient(135deg, rgba(var(--eoc-r), var(--eoc-g), var(--eoc-b), 0.16) 0%, rgba(var(--eoc-r), var(--eoc-g), var(--eoc-b), 0.05) 45%, transparent 82%),
+                linear-gradient(var(--grid) 1px, transparent 1px),
+                linear-gradient(90deg, var(--grid) 1px, transparent 1px) !important;
+            background-size: 100% 100%, 100% 100%, 28px 28px, 28px 28px !important;
+            background-attachment: fixed, fixed, scroll, scroll !important;
+        }
+        html[data-md-theme="dark"][data-md-page="overview"][data-md-ov-tint="1"] body {
+            background-image:
+                radial-gradient(ellipse 65% 58% at 14% 16%, rgba(var(--eoc-r), var(--eoc-g), var(--eoc-b), 0.54) 0%, rgba(var(--eoc-r), var(--eoc-g), var(--eoc-b), 0.22) 44%, transparent 76%),
+                linear-gradient(135deg, rgba(var(--eoc-r), var(--eoc-g), var(--eoc-b), 0.36) 0%, rgba(34, 21, 58, 0.55) 54%, rgba(16, 11, 30, 0.92) 100%),
+                linear-gradient(var(--grid) 1px, transparent 1px),
+                linear-gradient(90deg, var(--grid) 1px, transparent 1px) !important;
+            background-size: 100% 100%, 100% 100%, 28px 28px, 28px 28px !important;
+            background-attachment: fixed, fixed, scroll, scroll !important;
+        }
+        @media (max-width: 768px) {
+            html[data-md-page="overview"][data-md-ov-tint="1"] body {
+                background-image:
+                    radial-gradient(ellipse 95% 42% at 24% 8%, rgba(var(--eoc-r), var(--eoc-g), var(--eoc-b), 0.22) 0%, transparent 74%),
+                    linear-gradient(180deg, rgba(var(--eoc-r), var(--eoc-g), var(--eoc-b), 0.14) 0%, rgba(244, 240, 252, 0.4) 48%, transparent 100%),
+                    linear-gradient(var(--grid) 1px, transparent 1px),
+                    linear-gradient(90deg, var(--grid) 1px, transparent 1px) !important;
+            }
+            html[data-md-theme="dark"][data-md-page="overview"][data-md-ov-tint="1"] body {
+                background-color: #0d0a18 !important;
+                background-image:
+                    radial-gradient(ellipse 100% 38% at 22% 6%, rgba(var(--eoc-r), var(--eoc-g), var(--eoc-b), 0.46) 0%, transparent 72%),
+                    linear-gradient(180deg, rgba(var(--eoc-r), var(--eoc-g), var(--eoc-b), 0.28) 0%, rgba(22, 16, 42, 0.82) 42%, #0d0a18 85%),
+                    linear-gradient(var(--grid) 1px, transparent 1px),
+                    linear-gradient(90deg, var(--grid) 1px, transparent 1px) !important;
+            }
+        }
+
+        /* =================================================================
            SERIES (overview) PAGE
            ================================================================= */
         ${OV} #manga-info-container {
@@ -6575,6 +6615,7 @@
         setupThemeToggle();
         decorateLibraryButtons();
         setupModeToggle();
+        if (meta.cover) sampleCoverTint(meta.cover, root, () => { root.dataset.mdOvTint = '1'; });
         const libBtn = $('#md-nov-lib-btn');
         const syncLib = () => {
             const saved = isInAnyList(slug);
@@ -6600,7 +6641,7 @@
                 } catch (_) { break; }
             }
             if (meta.title) { $('#md-nov-title').textContent = meta.title; document.title = meta.title + ' — MangaDemon Novels'; }
-            if (meta.cover) $('#md-nov-cov').innerHTML = `<img src="${escA(meta.cover)}" alt="${escA(meta.title)}">`;
+            if (meta.cover) { $('#md-nov-cov').innerHTML = `<img src="${escA(meta.cover)}" alt="${escA(meta.title)}">`; sampleCoverTint(meta.cover, root, () => { root.dataset.mdOvTint = '1'; }); }
             if (meta.lastUpdated) $('#md-nov-date').textContent = meta.lastUpdated;
         }
 
@@ -8155,6 +8196,11 @@
         if (CONFIG.hideAccountUi) $$('#bookmark, #rate-container, #rate-active', box).forEach(e => e.remove());
         try { setupShowMore(box); } catch (e) { console.warn('[MD] more', e); }
         try { setupSelect(box, SEL_DEMONIC); } catch (e) { console.warn('[MD] select', e); }
+        const covImg = $('#manga-page img, #manga-info-container img', box);
+        const covSrc = (covImg && (covImg.getAttribute('data-src') || covImg.currentSrc || covImg.getAttribute('src'))) || (document.querySelector('meta[property="og:image"]') || {}).content || '';
+        if (covSrc && !covSrc.startsWith('data:')) {
+            sampleCoverTint(covSrc, root, () => { root.dataset.mdOvTint = '1'; });
+        }
     }
 
     /* ====================================================================
@@ -8886,7 +8932,7 @@
         }, true);
     }
 
-    function sampleCoverTint(srcUrl, el) {
+    function sampleCoverTint(srcUrl, el, onDone) {
         if (!srcUrl || !el) return;
         const extractFromImg = (im, revokeUrl) => {
             try {
@@ -8934,6 +8980,7 @@
                     el.style.setProperty('--eoc-r', String(cr));
                     el.style.setProperty('--eoc-g', String(cg));
                     el.style.setProperty('--eoc-b', String(cb));
+                    if (typeof onDone === 'function') onDone(cr, cg, cb);
                 }
             } catch (_) {} finally {
                 if (revokeUrl) try { URL.revokeObjectURL(revokeUrl); } catch (_) {}
