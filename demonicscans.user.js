@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         DemonicScans Neobrutalism + De-bloat
 // @namespace    https://github.com/17Arigato-jwd/neobrutal-scans
-// @version      2026-12-06.20
+// @version      2026-12-06.21
 // @description  Neobrutalist skin for DemonicScans (comic + novel sides): removes ads/popups/account UI/community links, comic<->novel switch, novel reader formatting, adds reader tools (zoom, background, .cbz download) and multi-chapter select + zip download.
 // @author       17Arigato-jwd
 // @homepageURL  https://github.com/17Arigato-jwd/neobrutal-scans
@@ -5441,11 +5441,13 @@
             #cw-comments .tools-right { width: 100% !important; display: flex !important; flex-wrap: nowrap !important; gap: 6px !important; }
             #cw-comments .tools-right label.search { flex: 1 1 auto !important; min-width: 0 !important; width: auto !important; }
             #cw-comments .cw-avatar { width: 32px !important; height: 32px !important; flex: 0 0 32px !important; }
-            #cw-comments .cw-comment-head { gap: 4px 8px !important; }
-            #cw-comments .comment-meta { gap: 6px !important; }
+            #cw-comments .cw-comment-head { flex-wrap: nowrap !important; align-items: flex-start !important; gap: 6px 8px !important; }
+            #cw-comments .author-line { flex: 1 1 auto !important; min-width: 0 !important; gap: 4px 6px !important; }
+            #cw-comments .author-line:has([class*="rank-"], .md-cw-pin-badge) .cw-name { flex: 1 0 100% !important; }
+            #cw-comments .comment-meta { flex: 0 0 auto !important; gap: 5px !important; }
             #cw-comments .md-cw-star { width: 24px !important; height: 24px !important; }
             #cw-comments .md-cw-pin-badge { padding: 1px 6px !important; font-size: 9.5px !important; }
-            #cw-comments .cw-time { font-size: 10.5px !important; }
+            #cw-comments .cw-time { display: none !important; }
             #md-rbar .md-rb-title { max-width: 100%; gap: 2px; }
             #md-rbar .md-rb-title b { font-size: 12px; }
             #md-rbar .md-rb-chap { max-width: 100%; font-size: 10.5px; padding: 2px 8px; }
@@ -5599,8 +5601,8 @@
             flex: 0 0 40px; width: 40px; height: 40px; display: grid; place-items: center; object-fit: cover; overflow: hidden;
             background: var(--yellow) !important; color: #000000 !important; border: var(--bw) solid var(--bd) !important; border-radius: 8px; font-weight: 900;
         }
-        #cw-comments .cw-comment-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; }
-        #cw-comments .author-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
+        #cw-comments .cw-comment-head { display: flex !important; flex-wrap: nowrap !important; align-items: flex-start !important; justify-content: space-between !important; gap: 6px 12px !important; }
+        #cw-comments .author-line { display: flex !important; flex-wrap: wrap !important; align-items: center !important; gap: 4px 6px !important; flex: 1 1 auto !important; min-width: 0 !important; }
         #cw-comments .cw-name { font-weight: 800; overflow-wrap: anywhere; color: #ffffff !important; }
         #cw-comments .badge {
             padding: 2px 8px !important; border-radius: 6px !important;
@@ -7653,8 +7655,38 @@
 
     function chapBookmarkKey(url) {
         if (!url) return '';
-        try { return new URL(url, location.origin).pathname.replace(/\/+$/, '').toLowerCase(); }
-        catch (_) { return String(url).replace(/\/+$/, '').toLowerCase(); }
+        let path = '', search = '';
+        try {
+            const u = new URL(url, location.origin);
+            path = u.pathname || '';
+            search = u.search || '';
+        } catch (_) {
+            path = String(url).split('?')[0];
+        }
+        // Iteratively decode double/triple-encoded slugs (e.g. %25252D -> %252D -> %2D -> -)
+        for (let i = 0; i < 4 && /%[0-9a-f]{2}/i.test(path); i++) {
+            try { const d = decodeURIComponent(path); if (d === path) break; path = d; } catch (_) { break; }
+        }
+        path = path.replace(/\/+$/, '').toLowerCase();
+        // Normalize /title/<slug>/chapter/<num>(/1)? and /reader/novel/<slug>/chapter/<num>(/1)?
+        const mTitle = path.match(/^\/(?:title|manga)\/([^/]+)\/chapter\/([^/]+)(?:\/\d+)?$/i);
+        if (mTitle) {
+            const cleanSlug = mTitle[1].replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+            return `/title/${cleanSlug}/chapter/${mTitle[2]}`;
+        }
+        const mNov = path.match(/^\/reader\/novel\/([^/]+)\/chapter\/([^/]+)(?:\/\d+)?$/i);
+        if (mNov) {
+            const cleanSlug = mNov[1].replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+            return `/reader/novel/${cleanSlug}/chapter/${mNov[2]}`;
+        }
+        // Preserve chapter query params on chaptered.php
+        if (/chaptered\.php$/i.test(path) && search) {
+            const p = new URLSearchParams(search);
+            const manga = (p.get('manga') || '').trim();
+            const chap = (p.get('chapter') || '').trim();
+            if (manga && chap) return `/chaptered.php?manga=${manga}&chapter=${chap}`;
+        }
+        return path;
     }
     function getChapterBookmarks() {
         try {
@@ -7665,17 +7697,27 @@
     function setChapterBookmarks(map) {
         try { localStorage.setItem(CHAP_BM_KEY, JSON.stringify(map || {})); } catch (_) {}
     }
-    function isChapterBookmarked(url) {
+    function findChapterBookmarkKey(map, url) {
         const k = chapBookmarkKey(url || location.href);
-        return !!(k && getChapterBookmarks()[k]);
+        if (!k) return '';
+        if (map[k]) return k;
+        for (const existing of Object.keys(map)) {
+            if (chapBookmarkKey(existing) === k || chapBookmarkKey(map[existing]?.url) === k) return existing;
+        }
+        return '';
+    }
+    function isChapterBookmarked(url) {
+        const map = getChapterBookmarks();
+        return !!findChapterBookmarkKey(map, url || location.href);
     }
     function toggleChapterBookmark(rec) {
         const url = rec && rec.url ? new URL(rec.url, location.origin).href : location.href;
         const k = chapBookmarkKey(url);
         if (!k) return false;
         const map = getChapterBookmarks();
-        if (map[k]) {
-            delete map[k];
+        const hit = findChapterBookmarkKey(map, url);
+        if (hit) {
+            delete map[hit];
             setChapterBookmarks(map);
             return false;
         }
@@ -7723,7 +7765,8 @@
         const direct = el.dataset.id || el.dataset.commentId || el.dataset.cid || (el.id && el.id !== 'cw-comments' ? el.id : '');
         if (direct) return String(direct);
         const author = ($(':scope > .comment-main .cw-name', el)?.textContent || '').trim();
-        const time = ($(':scope > .comment-main .cw-time', el)?.textContent || '').trim();
+        const tEl = $(':scope > .comment-main .cw-time', el);
+        const time = ((tEl && (tEl.dataset.mdOrigTime || tEl.getAttribute('datetime') || tEl.textContent)) || '').trim();
         const txt = ($(':scope > .comment-main .cw-text', el)?.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 90);
         return 'h_' + hashStr(author + '|' + time + '|' + txt);
     }
@@ -9430,11 +9473,11 @@
             const needle = (q || '').trim().toLowerCase();
             const bms = getChapterBookmarks();
             const filtered = chapters.filter(c => {
-                if (bmOnly && !bms[chapBookmarkKey(c.href)]) return false;
+                if (bmOnly && !findChapterBookmarkKey(bms, c.href)) return false;
                 return !needle || c.label.toLowerCase().includes(needle);
             });
             listEl.innerHTML = filtered.length ? filtered.map(c => {
-                const isBm = !!bms[chapBookmarkKey(c.href)];
+                const isBm = !!findChapterBookmarkKey(bms, c.href);
                 return `<div class="md-rchap-row">
                     <a class="md-rchap-item${c.current ? ' is-cur' : ''}"${isBm ? ' data-md-bm' : ''} href="${escA(c.href)}"><span>${esc(c.label)}</span></a>
                     <button type="button" class="md-rchap-bm${isBm ? ' is-bm' : ''}" data-ch-href="${escA(c.href)}" data-ch-lbl="${escA(c.label)}" title="${isBm ? 'Remove bookmark' : 'Bookmark chapter'}">${isBm ? ICON.bookmarkFill : ICON.bookmark}</button>
@@ -9835,12 +9878,26 @@
 
     function syncChapterBookmarkUI() {
         const btn = $('#md-rbar [data-k="chap-bm"]');
-        if (!btn) return;
-        const on = isChapterBookmarked(location.href);
-        btn.classList.toggle('is-bm', on);
-        btn.innerHTML = (on ? ICON.bookmarkFill : ICON.bookmark) + `<span class="md-rb-lbl">${on ? 'Bookmarked' : 'Bookmark'}</span>`;
-        btn.title = on ? 'Remove chapter bookmark (M)' : 'Bookmark this chapter (M)';
+        if (btn) {
+            const on = isChapterBookmarked(location.href);
+            btn.classList.toggle('is-bm', on);
+            btn.innerHTML = (on ? ICON.bookmarkFill : ICON.bookmark) + `<span class="md-rb-lbl">${on ? 'Bookmarked' : 'Bookmark'}</span>`;
+            btn.title = on ? 'Remove chapter bookmark (M)' : 'Bookmark this chapter (M)';
+        }
+        $$('#chapters-list a.chplinks, #md-novel-ov a.md-nov-ch').forEach(a => {
+            const b = $('.md-ov-ch-bm', a);
+            if (!b) return;
+            const href = new URL(a.getAttribute('href') || a.href, location.origin).href;
+            const on = isChapterBookmarked(href);
+            a.toggleAttribute('data-md-bm', on);
+            b.classList.toggle('is-bm', on);
+            b.innerHTML = on ? ICON.bookmarkFill : ICON.bookmark;
+            b.title = on ? 'Remove chapter bookmark' : 'Bookmark chapter';
+            b.setAttribute('aria-label', b.title);
+        });
     }
+    addEventListener('pageshow', () => { try { syncChapterBookmarkUI(); } catch (_) {} });
+    addEventListener('storage', e => { if (e.key === CHAP_BM_KEY) { try { syncChapterBookmarkUI(); } catch (_) {} } });
 
     function toggleCurrentChapterBookmark() {
         const c = chapterContext();
@@ -10617,6 +10674,48 @@
                         pin.remove();
                     }
                 }
+                // Format comment timestamp as concise relative time (desktop only; hidden on mobile via CSS)
+                const timeEl = $(':scope > .comment-main .cw-time', a);
+                if (timeEl && !timeEl.dataset.mdTimeFmt) {
+                    const orig = (timeEl.textContent || '').trim();
+                    const dtAttr = timeEl.getAttribute('datetime') || timeEl.getAttribute('title') || '';
+                    timeEl.dataset.mdOrigTime = orig;
+                    timeEl.dataset.mdTimeFmt = '1';
+                    const parsed = (() => {
+                        if (dtAttr) { const d = new Date(dtAttr); if (!isNaN(d)) return d; }
+                        const m = orig.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+                        if (m) {
+                            const a1 = +m[1], a2 = +m[2], y = +m[3];
+                            const d = a1 > 12 ? new Date(y, a2 - 1, a1) : new Date(y, a1 - 1, a2);
+                            if (!isNaN(d)) return d;
+                        }
+                        const d = new Date(orig);
+                        return !isNaN(d) ? d : null;
+                    })();
+                    if (parsed) {
+                        const diffSec = Math.max(0, Math.floor((Date.now() - parsed.getTime()) / 1000));
+                        const units = [
+                            ['year', 31536000],
+                            ['month', 2592000],
+                            ['day', 86400],
+                            ['hour', 3600],
+                            ['minute', 60],
+                            ['second', 1],
+                        ];
+                        let rem = diffSec;
+                        const parts = [];
+                        for (const [name, secs] of units) {
+                            const v = Math.floor(rem / secs);
+                            if (v > 0) {
+                                parts.push(`${v} ${name}${v === 1 ? '' : 's'}`);
+                                rem -= v * secs;
+                                if (parts.length >= 2) break;
+                            } else if (parts.length) break;
+                        }
+                        timeEl.title = orig;
+                        timeEl.textContent = parts.length ? (parts.join(' ') + ' ago') : 'just now';
+                    }
+                }
                 const metaHost = $(':scope > .comment-main .comment-meta', a) || $(':scope > .comment-main .cw-comment-head', a);
                 if (metaHost) {
                     let sb = $('.md-cw-star', metaHost);
@@ -10624,7 +10723,9 @@
                         sb = document.createElement('button');
                         sb.type = 'button';
                         sb.className = 'md-cw-star';
-                        metaHost.insertBefore(sb, metaHost.firstChild);
+                        const colBtn = $('.comment-collapse', metaHost);
+                        if (colBtn) metaHost.insertBefore(sb, colBtn);
+                        else metaHost.appendChild(sb);
                         sb.addEventListener('click', ev => {
                             ev.preventDefault();
                             ev.stopPropagation();
